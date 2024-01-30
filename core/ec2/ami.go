@@ -34,7 +34,7 @@ func CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken string)error{
 	}
 	createImageInput := &ec2.CreateImageInput{
 		InstanceId:aws.String(instanceId),
-		Name:aws.String("dspm-ami"),
+		Name:aws.String("dspm-ami-new"),
 		Description:aws.String("Sample AMI for testing stuff"),
 		NoReboot:aws.Bool(true),
 	}	

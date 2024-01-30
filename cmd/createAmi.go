@@ -33,6 +33,9 @@ var createAmi = &cobra.Command{
 		accessKeyId := cfg.Section(user).Key("aws_access_key_id").String()
 		secretAccessKey := cfg.Section(user).Key("aws_secret_access_key").String()
 		sessionToken := cfg.Section(user).Key("aws_session_token").String()
-		ec2.CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken)
+		err = ec2.CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken)
+		if err != nil{
+			log.Error(err)
+		}
 	},
 }
