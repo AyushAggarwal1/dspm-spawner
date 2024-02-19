@@ -1,6 +1,8 @@
 package ec2
 
 import (
+	"dspmspawner/pkg/common"
+
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/session"
@@ -8,14 +10,23 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken string)error{
+type AmiInfo struct{
+	InstanceId string;
+	AccessKeyId string;
+	SecretAccessKey string;
+	SessionToken string;
+	RequestSecret string;
+	InstanceScanInfoId string;
+}
+
+func CreateAmi(amiInfo *AmiInfo)error{
 	region := "us-east-1"
 	sess,err := session.NewSession(&aws.Config{
 		Region:aws.String(region),
 		Credentials:credentials.NewStaticCredentials(
-			accessKeyId,
-			secretAccessKey,
-			sessionToken,
+			amiInfo.AccessKeyId,
+			amiInfo.SecretAccessKey,
+			amiInfo.SessionToken,
 		),
 	})
 	if err != nil{
@@ -24,7 +35,7 @@ func CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken string)error{
 	svc := ec2.New(sess)
 	attributeName := "blockDeviceMapping"
 	describeInstanceAttributeInput := &ec2.DescribeInstanceAttributeInput{
-		InstanceId:aws.String(instanceId),
+		InstanceId:aws.String(amiInfo.InstanceId),
 		Attribute:aws.String(attributeName),
 	}
 
@@ -32,9 +43,11 @@ func CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken string)error{
 	if err != nil{
 		return err
 	}
+	
+	amiName := "dspm-"+common.GenerateRandString(16)
 	createImageInput := &ec2.CreateImageInput{
-		InstanceId:aws.String(instanceId),
-		Name:aws.String("dspm-ami-new"),
+		InstanceId:aws.String(amiInfo.InstanceId),
+		Name:aws.String(amiName),
 		Description:aws.String("Sample AMI for testing stuff"),
 		NoReboot:aws.Bool(true),
 	}	
@@ -54,16 +67,31 @@ func CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken string)error{
 		
 	}
 
+	var postInfo common.PostInfo
+
+	postInfo.Headers = make(map[string]string)
+	postInfo.Url = common.AMI_DATA_API
+	postInfo.Headers["request-secret"] = amiInfo.RequestSecret
+	postBody := make(map[string]string)
+	postBody["instanceScanInfoId"] = amiInfo.InstanceScanInfoId
+	postBody["amiId"] = *amiId
+
 	log.Info("AMI is now available")
 	var ec2Metadata EC2Metadata
-	ec2Metadata.AccessKeyId = accessKeyId
-	ec2Metadata.SecretAccessKey = secretAccessKey
-	ec2Metadata.SessionToken = sessionToken
+	ec2Metadata.AccessKeyId = amiInfo.AccessKeyId
+	ec2Metadata.SecretAccessKey = amiInfo.SecretAccessKey
+	ec2Metadata.SessionToken = amiInfo.SessionToken
 	ec2Metadata.AmiID = *amiId
-	err = LaunchEc2Instance(&ec2Metadata)
+	ec2Metadata.RequestSecret = amiInfo.RequestSecret
+	ec2Metadata.InstanceScanInfoId = amiInfo.InstanceScanInfoId
+	_,err = LaunchEc2Instance(&ec2Metadata)
 	if err != nil{
-		log.Error(err)
+		return err
 	}
+	// err = TerminateEC2Instance(newInstanceId,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
+	// if err != nil{
+	// 	return err
+	// }
 	return nil
 }
 

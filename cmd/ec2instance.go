@@ -41,8 +41,10 @@ var launchInstance = &cobra.Command{
 		ec2Metadata.SecretAccessKey = secretAccessKey
 		ec2Metadata.SessionToken = sessionToken
 		ec2Metadata.AmiID = amiid
+		ec2Metadata.InstanceScanInfoId = ""
+		ec2Metadata.RequestSecret = ""
 		
-		err = ec2.LaunchEc2Instance(&ec2Metadata)
+		_,err = ec2.LaunchEc2Instance(&ec2Metadata)
 		if err != nil{
 			log.Error(err)
 		}

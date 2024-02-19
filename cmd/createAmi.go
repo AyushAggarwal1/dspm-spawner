@@ -5,36 +5,51 @@ import (
 
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
-	"gopkg.in/ini.v1"
 )
 
 var createAmi = &cobra.Command{
-	Use:"create-ami",
-	PreRun:func(cmd* cobra.Command,args[]string){
-		instanceId,_ := cmd.Flags().GetString("instance-id")
-		user,_ := cmd.Flags().GetString("user")
-		credspath,_ := cmd.Flags().GetString("credspath")
-		if instanceId == ""{
-			log.Fatal("instance-id cannot be empty")
-		}else if user == ""{
-			log.Fatal("user cannot be empty")
-		}else if credspath == ""{
-			log.Fatal("credspath cannot be empty")
+	Use: "create_ami",
+	PreRun: func(cmd *cobra.Command, args []string) {
+		instanceId, _ := cmd.Flags().GetString("instance_id")
+		scanInfoId, _ := cmd.Flags().GetString("instance_scan_info_id")
+		requestSecret, _ := cmd.Flags().GetString("request_secret")
+		awsSecretAccessKey,_ := cmd.Flags().GetString("aws_secret_key")
+		awsAccessKeyId,_ := cmd.Flags().GetString("access_key")
+		sessionToken,_ := cmd.Flags().GetString("session_token")
+
+		if instanceId == "" {
+			log.Fatal("instance_id cannot be empty")
+		}else if requestSecret == "" {
+			log.Fatal("request_secret cannot be empty")
+		} else if scanInfoId == "" {
+			log.Fatal("instance_scan_info_id cannot be empty")
+		}else if awsAccessKeyId == ""{
+			log.Fatal("access_key cannot be empty")
+		}else if awsSecretAccessKey == ""{
+			log.Fatal("aws_secret_key cannot be empty")
+		}else if sessionToken == ""{
+			log.Fatal("session_token cannot be empty")
 		}
 	},
-	Run:func(cmd*cobra.Command,args[]string){
-		instanceId,_ := cmd.Flags().GetString("instance-id")
-		user,_ := cmd.Flags().GetString("user")
-		credspath,_ := cmd.Flags().GetString("credspath")
-		cfg,err := ini.Load(credspath)
-		if err != nil{
-			log.Fatal(err)
-		}
-		accessKeyId := cfg.Section(user).Key("aws_access_key_id").String()
-		secretAccessKey := cfg.Section(user).Key("aws_secret_access_key").String()
-		sessionToken := cfg.Section(user).Key("aws_session_token").String()
-		err = ec2.CreateAmi(instanceId,accessKeyId,secretAccessKey,sessionToken)
-		if err != nil{
+	Run: func(cmd *cobra.Command, args []string) {
+		instanceId, _ := cmd.Flags().GetString("instance_id")
+		scanInfoId, _ := cmd.Flags().GetString("instance_scan_info_id")
+		requestSecret, _ := cmd.Flags().GetString("request_secret")
+		awsSecretAccessKey,_ := cmd.Flags().GetString("aws_secret_key")
+		awsAccessKeyId,_ := cmd.Flags().GetString("access_key")
+		sessionToken,_ := cmd.Flags().GetString("session_token")
+
+		var amiInfo ec2.AmiInfo
+		amiInfo.AccessKeyId = awsAccessKeyId
+		amiInfo.SecretAccessKey = awsSecretAccessKey
+		amiInfo.SessionToken = sessionToken
+		amiInfo.InstanceScanInfoId = scanInfoId
+		amiInfo.RequestSecret = requestSecret
+		amiInfo.InstanceId = instanceId
+
+		err := ec2.CreateAmi(&amiInfo)
+
+		if err != nil {
 			log.Error(err)
 		}
 	},

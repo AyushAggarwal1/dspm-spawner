@@ -2,6 +2,7 @@ package ec2
 
 import (
 	"encoding/base64"
+	"fmt"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
@@ -15,9 +16,11 @@ type EC2Metadata struct{
 	SecretAccessKey string
 	SessionToken string
 	AmiID string
+	RequestSecret string
+	InstanceScanInfoId string
 }
 
-func LaunchEc2Instance(ec2Metadata* EC2Metadata)error{
+func LaunchEc2Instance(ec2Metadata* EC2Metadata)(string,error){
 	region := "us-east-1"
 	ami := ec2Metadata.AmiID
 	instanceType := "t2.micro"
@@ -31,20 +34,24 @@ func LaunchEc2Instance(ec2Metadata* EC2Metadata)error{
 		),
 	})
 	if err != nil{
-		return err
+		return "",err
 	}
 	svc := ec2.New(sess)
+	setupCmd := fmt.Sprintf("/dbscanner setup --instance_scan_info_id %s --request_secret %s",ec2Metadata.InstanceScanInfoId,ec2Metadata.RequestSecret)
 	bashScript := `#!/bin/bash
-		wget https://shadybucket1.s3.amazonaws.com/dbscanner -O /dbscanner
+		wget https://shadybucket2.s3.amazonaws.com/dbscanner -O /dbscanner
 		chmod +x /dbscanner
 		mkdir -p /config
-		wget https://shadybucket1.s3.amazonaws.com/rules.toml -O /config/rules.toml
-		wget https://shadybucket1.s3.amazonaws.com/scanner.toml -O /config/scanner.toml
+		wget https://shadybucket2.s3.amazonaws.com/rules.toml -O /config/rules.toml
+		wget https://shadybucket2.s3.amazonaws.com/scanner.toml -O /config/scanner.toml
 		export DBSCANNER_CONFIGDIR=/config
-		/dbscanner setup
-		/dbscanner scanall
-		curl -X POST -F "file=@/piidata.json" https://webhook.site/3a8457d5-7ad1-45f7-adf8-ee3d51a07f3e
 	`
+	bashScript += setupCmd
+	bashScript += `
+	/dbscanner scanall
+	curl -X POST -F "file=@/piidata.json" https://webhook.site/150d24ec-4074-4f51-adaa-302e5689df76
+	`
+
 	encodedScript := base64.StdEncoding.EncodeToString([]byte(bashScript))
 
 	runParams := &ec2.RunInstancesInput{
@@ -57,9 +64,36 @@ func LaunchEc2Instance(ec2Metadata* EC2Metadata)error{
 	}
 	result,err := svc.RunInstances(runParams)
 	if err != nil{
-		return err
+		return "",err
 	}
 	instanceId := result.Instances[0].InstanceId
 	log.Info("Created a new EC2 instance with instance id ",*instanceId)
+	return *instanceId,nil
+}
+
+func TerminateEC2Instance(instanceId ,accessKeyId ,secretAccessKey ,sessionToken string)error{
+	region := "us-east-1"
+
+	sess,err := session.NewSession(&aws.Config{
+		Region:aws.String(region),
+		Credentials: credentials.NewStaticCredentials(
+			accessKeyId,
+			secretAccessKey,
+			sessionToken,
+		),
+	})
+	if err != nil{
+		return err
+	}
+	svc := ec2.New(sess)
+	_,err = svc.TerminateInstances(&ec2.TerminateInstancesInput{
+		InstanceIds: []*string{
+			aws.String(instanceId),
+		},
+	})
+	if err != nil{
+		return err
+	}
+	log.Info("Terminated the newly created EC2 instance")
 	return nil
 }
