@@ -2,7 +2,9 @@ package main
 
 import (
 	"dspmspawner/core/ec2"
+	"fmt"
 
+	"github.com/getsentry/sentry-go"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
@@ -16,7 +18,7 @@ var createAmi = &cobra.Command{
 		awsSecretAccessKey, _ := cmd.Flags().GetString("aws_secret_key")
 		awsAccessKeyId, _ := cmd.Flags().GetString("access_key")
 		sessionToken, _ := cmd.Flags().GetString("session_token")
-		awsregion, _ := cmd.Flags().GetString("aws-region")
+		awsregion, _ := cmd.Flags().GetString("aws_region")
 
 		if instanceId == "" {
 			log.Fatal("instance_id cannot be empty")
@@ -31,7 +33,7 @@ var createAmi = &cobra.Command{
 		} else if sessionToken == "" {
 			log.Fatal("session_token cannot be empty")
 		} else if awsregion == "" {
-			log.Fatal("aws-region cannot be empty")
+			log.Fatal("aws_region cannot be empty")
 		}
 	},
 	Run: func(cmd *cobra.Command, args []string) {
@@ -41,7 +43,16 @@ var createAmi = &cobra.Command{
 		awsSecretAccessKey, _ := cmd.Flags().GetString("aws_secret_key")
 		awsAccessKeyId, _ := cmd.Flags().GetString("access_key")
 		sessionToken, _ := cmd.Flags().GetString("session_token")
-		awsregion, _ := cmd.Flags().GetString("aws-region")
+		awsregion, _ := cmd.Flags().GetString("aws_region")
+
+		err := sentry.Init(sentry.ClientOptions{
+			Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+			TracesSampleRate: 1.0,
+		})
+
+		if err != nil {
+			log.Fatalf("sentry.Init: %s", err)
+		}
 
 		var amiInfo ec2.AmiInfo
 		amiInfo.AccessKeyId = awsAccessKeyId
@@ -52,10 +63,19 @@ var createAmi = &cobra.Command{
 		amiInfo.InstanceId = instanceId
 		amiInfo.AWSRegion = awsregion
 
-		err := ec2.CreateAmi(&amiInfo)
+		amiId, err := amiInfo.CreateAmi()
 
 		if err != nil {
-			log.Error(err)
+			message := fmt.Errorf("error in amiInfo.createAmi(): %s", err)
+			sentry.CaptureException(message)
+			log.Fatal(message)
 		}
+		err = amiInfo.DeleteAmi(*amiId)
+		if err != nil {
+			message := fmt.Errorf("error in amiInfo.DeleteAMI: %s",err)
+			sentry.CaptureException(message)
+			log.Fatal(message)
+		}
+		sentry.CaptureMessage(fmt.Sprintf("successfully deleted the AMI: %s", *amiId))
 	},
 }

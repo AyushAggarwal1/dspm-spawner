@@ -15,7 +15,7 @@ var launchInstance = &cobra.Command{
 		user, _ := cmd.Flags().GetString("user")
 		credspath, _ := cmd.Flags().GetString("credspath")
 		amiid, _ := cmd.Flags().GetString("ami-id")
-		awsregion, _ := cmd.Flags().GetString("aws-region")
+		awsregion, _ := cmd.Flags().GetString("aws_region")
 
 		if user == "" {
 			log.Fatal("user cannot be empty")
@@ -32,7 +32,7 @@ var launchInstance = &cobra.Command{
 		user, _ := cmd.Flags().GetString("user")
 		credspath, _ := cmd.Flags().GetString("credspath")
 		amiid, _ := cmd.Flags().GetString("ami-id")
-		awsregion, _ := cmd.Flags().GetString("aws-region")
+		awsregion, _ := cmd.Flags().GetString("aws_region")
 
 		cfg, err := ini.Load(credspath)
 		if err != nil {
