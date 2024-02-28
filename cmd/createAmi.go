@@ -13,31 +13,35 @@ var createAmi = &cobra.Command{
 		instanceId, _ := cmd.Flags().GetString("instance_id")
 		scanInfoId, _ := cmd.Flags().GetString("instance_scan_info_id")
 		requestSecret, _ := cmd.Flags().GetString("request_secret")
-		awsSecretAccessKey,_ := cmd.Flags().GetString("aws_secret_key")
-		awsAccessKeyId,_ := cmd.Flags().GetString("access_key")
-		sessionToken,_ := cmd.Flags().GetString("session_token")
+		awsSecretAccessKey, _ := cmd.Flags().GetString("aws_secret_key")
+		awsAccessKeyId, _ := cmd.Flags().GetString("access_key")
+		sessionToken, _ := cmd.Flags().GetString("session_token")
+		awsregion, _ := cmd.Flags().GetString("aws-region")
 
 		if instanceId == "" {
 			log.Fatal("instance_id cannot be empty")
-		}else if requestSecret == "" {
+		} else if requestSecret == "" {
 			log.Fatal("request_secret cannot be empty")
 		} else if scanInfoId == "" {
 			log.Fatal("instance_scan_info_id cannot be empty")
-		}else if awsAccessKeyId == ""{
+		} else if awsAccessKeyId == "" {
 			log.Fatal("access_key cannot be empty")
-		}else if awsSecretAccessKey == ""{
+		} else if awsSecretAccessKey == "" {
 			log.Fatal("aws_secret_key cannot be empty")
-		}else if sessionToken == ""{
+		} else if sessionToken == "" {
 			log.Fatal("session_token cannot be empty")
+		} else if awsregion == "" {
+			log.Fatal("aws-region cannot be empty")
 		}
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		instanceId, _ := cmd.Flags().GetString("instance_id")
 		scanInfoId, _ := cmd.Flags().GetString("instance_scan_info_id")
 		requestSecret, _ := cmd.Flags().GetString("request_secret")
-		awsSecretAccessKey,_ := cmd.Flags().GetString("aws_secret_key")
-		awsAccessKeyId,_ := cmd.Flags().GetString("access_key")
-		sessionToken,_ := cmd.Flags().GetString("session_token")
+		awsSecretAccessKey, _ := cmd.Flags().GetString("aws_secret_key")
+		awsAccessKeyId, _ := cmd.Flags().GetString("access_key")
+		sessionToken, _ := cmd.Flags().GetString("session_token")
+		awsregion, _ := cmd.Flags().GetString("aws-region")
 
 		var amiInfo ec2.AmiInfo
 		amiInfo.AccessKeyId = awsAccessKeyId
@@ -46,6 +50,7 @@ var createAmi = &cobra.Command{
 		amiInfo.InstanceScanInfoId = scanInfoId
 		amiInfo.RequestSecret = requestSecret
 		amiInfo.InstanceId = instanceId
+		amiInfo.AWSRegion = awsregion
 
 		err := ec2.CreateAmi(&amiInfo)
 

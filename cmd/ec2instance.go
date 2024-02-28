@@ -9,29 +9,33 @@ import (
 )
 
 var launchInstance = &cobra.Command{
-	Use:"launchinstance",
+	Use:   "launchinstance",
 	Short: "Launch a new EC2 instance",
-	PreRun: func(cmd* cobra.Command,args[]string){
-		user,_ := cmd.Flags().GetString("user")
-		credspath,_ := cmd.Flags().GetString("credspath")
-		amiid,_ := cmd.Flags().GetString("ami-id")
+	PreRun: func(cmd *cobra.Command, args []string) {
+		user, _ := cmd.Flags().GetString("user")
+		credspath, _ := cmd.Flags().GetString("credspath")
+		amiid, _ := cmd.Flags().GetString("ami-id")
+		awsregion, _ := cmd.Flags().GetString("aws-region")
 
-		if user == ""{
+		if user == "" {
 			log.Fatal("user cannot be empty")
-		}else if credspath == ""{
+		} else if credspath == "" {
 			log.Fatal("Path to AWS credentials cannot be empty")
-		}else if amiid == ""{
+		} else if amiid == "" {
 			log.Fatal("ami-id cannot be empty")
+		} else if awsregion == "" {
+			log.Fatal("AWS region cannot be empty")
 		}
 	},
-	Run: func(cmd* cobra.Command,args[]string){
+	Run: func(cmd *cobra.Command, args []string) {
 		var ec2Metadata ec2.EC2Metadata
-		user,_ := cmd.Flags().GetString("user")
-		credspath,_ := cmd.Flags().GetString("credspath")
-		amiid,_ := cmd.Flags().GetString("ami-id")
+		user, _ := cmd.Flags().GetString("user")
+		credspath, _ := cmd.Flags().GetString("credspath")
+		amiid, _ := cmd.Flags().GetString("ami-id")
+		awsregion, _ := cmd.Flags().GetString("aws-region")
 
-		cfg,err := ini.Load(credspath)
-		if err != nil{
+		cfg, err := ini.Load(credspath)
+		if err != nil {
 			log.Fatal(err)
 		}
 		accessKeyId := cfg.Section(user).Key("aws_access_key_id").String()
@@ -43,9 +47,10 @@ var launchInstance = &cobra.Command{
 		ec2Metadata.AmiID = amiid
 		ec2Metadata.InstanceScanInfoId = ""
 		ec2Metadata.RequestSecret = ""
-		
-		_,err = ec2.LaunchEc2Instance(&ec2Metadata)
-		if err != nil{
+		ec2Metadata.AWSRegion = awsregion
+
+		_, err = ec2.LaunchEc2Instance(&ec2Metadata)
+		if err != nil {
 			log.Error(err)
 		}
 	},
