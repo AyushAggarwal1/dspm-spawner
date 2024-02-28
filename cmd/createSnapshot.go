@@ -14,7 +14,7 @@ var createSnapshot = &cobra.Command{
 		instanceId, _ := cmd.Flags().GetString("instance-id")
 		credsPath, _ := cmd.Flags().GetString("credspath")
 		user, _ := cmd.Flags().GetString("user")
-		awsregion, _ := cmd.Flags().GetString("aws-region")
+		awsregion, _ := cmd.Flags().GetString("aws_region")
 		err := ec2.CreateSnapshot(instanceId, user, credsPath, awsregion)
 		if err != nil {
 			log.Error(err)
@@ -24,7 +24,7 @@ var createSnapshot = &cobra.Command{
 		instanceId, _ := cmd.Flags().GetString("instance-id")
 		credsPath, _ := cmd.Flags().GetString("credspath")
 		user, _ := cmd.Flags().GetString("user")
-		awsregion, _ := cmd.Flags().GetString("aws-region")
+		awsregion, _ := cmd.Flags().GetString("aws_region")
 		if instanceId == "" {
 			log.Fatal("Valid instance id is required")
 		}
@@ -35,7 +35,7 @@ var createSnapshot = &cobra.Command{
 			log.Fatal("Valid user is required")
 		}
 		if awsregion == "" {
-			log.Fatal("Valid aws-region is required")
+			log.Fatal("Valid aws_region is required")
 		}
 	},
 }

@@ -22,7 +22,8 @@ type AmiInfo struct {
 	AWSRegion          string
 }
 
-func CreateAmi(amiInfo *AmiInfo) error {
+
+func (amiInfo* AmiInfo)CreateAmi() (*string,error) {
 
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
@@ -43,7 +44,7 @@ func CreateAmi(amiInfo *AmiInfo) error {
 	})
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error creating new session: %s", err))
-		return err
+		return nil,err
 	}
 	svc := ec2.New(sess)
 	attributeName := "blockDeviceMapping"
@@ -55,7 +56,7 @@ func CreateAmi(amiInfo *AmiInfo) error {
 	_, err = svc.DescribeInstanceAttribute(describeInstanceAttributeInput)
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error describing instance attribute: %s", err))
-		return err
+		return nil,err
 	}
 
 	amiName := "dspm-" + common.GenerateRandString(16)
@@ -68,7 +69,7 @@ func CreateAmi(amiInfo *AmiInfo) error {
 
 	res, err := svc.CreateImage(createImageInput)
 	if err != nil {
-		return err
+		return nil,err
 	}
 	amiId := res.ImageId
 	log.Info("Waiting for AMI to be available...")
@@ -80,7 +81,6 @@ func CreateAmi(amiInfo *AmiInfo) error {
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error waiting for AMI: %s", err))
 		log.Fatal("Error waiting for AMI:", err)
-
 	}
 
 	var postInfo common.PostInfo
@@ -94,6 +94,7 @@ func CreateAmi(amiInfo *AmiInfo) error {
 
 	log.Info("AMI is now available")
 	sentry.CaptureMessage("AMI is now available")
+
 	var ec2Metadata EC2Metadata
 	ec2Metadata.AccessKeyId = amiInfo.AccessKeyId
 	ec2Metadata.SecretAccessKey = amiInfo.SecretAccessKey
@@ -101,14 +102,35 @@ func CreateAmi(amiInfo *AmiInfo) error {
 	ec2Metadata.AmiID = *amiId
 	ec2Metadata.RequestSecret = amiInfo.RequestSecret
 	ec2Metadata.InstanceScanInfoId = amiInfo.InstanceScanInfoId
+
 	_, err = LaunchEc2Instance(&ec2Metadata)
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error launching new EC2 instance: %s", err))
+		return nil,err
+	}
+
+	return amiId,nil
+}
+
+func (amiInfo* AmiInfo)DeleteAmi(imageId string)error{
+	sess,err := session.NewSession(&aws.Config{
+		Region:&amiInfo.AWSRegion,
+		Credentials:credentials.NewStaticCredentials(
+			amiInfo.AccessKeyId,
+			amiInfo.SecretAccessKey,
+			amiInfo.SessionToken,
+		),
+	})
+	if err != nil{
+		sentry.CaptureException(fmt.Errorf("error creating new session: %s", err))
 		return err
 	}
-	// err = TerminateEC2Instance(newInstanceId,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
-	// if err != nil{
-	// 	return err
-	// }
+	svc := ec2.New(sess)
+	_,err = svc.DeregisterImage(&ec2.DeregisterImageInput{
+		ImageId:aws.String(imageId),
+	})
+	if err != nil{
+		return err
+	}
 	return nil
 }
