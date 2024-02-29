@@ -23,4 +23,6 @@ func init() {
 	rootCmd.AddCommand(launchInstance)
 	rootCmd.AddCommand(createAmi)
 	rootCmd.AddCommand(createSnapshot)
+
+	rootCmd.AddCommand(startRouter)
 }

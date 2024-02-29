@@ -116,14 +116,14 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 	return *instanceId, nil
 }
 
-func TerminateEC2Instance(instanceId, accessKeyId, secretAccessKey, sessionToken, region string) error {
+func (ec2Metadata* EC2Metadata)TerminateEC2Instance(instanceId string) error {
 
 	sess, err := session.NewSession(&aws.Config{
-		Region: aws.String(region),
+		Region: aws.String(ec2Metadata.AWSRegion),
 		Credentials: credentials.NewStaticCredentials(
-			accessKeyId,
-			secretAccessKey,
-			sessionToken,
+			ec2Metadata.AccessKeyId,
+			ec2Metadata.SecretAccessKey,
+			ec2Metadata.SessionToken,
 		),
 	})
 	if err != nil {
@@ -143,4 +143,8 @@ func TerminateEC2Instance(instanceId, accessKeyId, secretAccessKey, sessionToken
 	sentry.CaptureMessage("Terminated the newly created EC2 instance")
 	log.Info("Terminated the newly created EC2 instance")
 	return nil
+}
+
+func WaitForBashScript(){
+
 }

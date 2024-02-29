@@ -63,25 +63,20 @@ var createAmi = &cobra.Command{
 		amiInfo.InstanceId = instanceId
 		amiInfo.AWSRegion = awsregion
 
-		amiId, err := amiInfo.CreateAmi()
+		amiId, err := amiInfo.CreateAmiAndStartScan()
 
 		if err != nil {
 			message := fmt.Errorf("error in amiInfo.createAmi(): %s", err)
 			sentry.CaptureException(message)
-			x := amiInfo.DeleteAmi(*amiId)
-			if x != nil{
-				message := fmt.Errorf("error in amiInfo.DeleteAMI: %s",x)
+			log.Error(message)
+		} else {
+			err = amiInfo.DeleteAmi(*amiId)
+			if err != nil {
+				message := fmt.Errorf("error in amiInfo.DeleteAMI: %s", err)
 				sentry.CaptureException(message)
 				log.Fatal(message)
 			}
-			log.Fatal(message)
+			sentry.CaptureMessage(fmt.Sprintf("successfully deleted the AMI: %s", *amiId))
 		}
-		err = amiInfo.DeleteAmi(*amiId)
-		if err != nil {
-			message := fmt.Errorf("error in amiInfo.DeleteAMI: %s",err)
-			sentry.CaptureException(message)
-			log.Fatal(message)
-		}
-		sentry.CaptureMessage(fmt.Sprintf("successfully deleted the AMI: %s", *amiId))
 	},
 }

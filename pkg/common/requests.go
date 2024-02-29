@@ -2,21 +2,26 @@ package common
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 )
 
-const CD_API_URL = "http://127.0.0.1:9000";
-const AMI_DATA_API = CD_API_URL+"/awsDspmScanInfo/setAmiId";
+const CD_API_URL = "https://acs-backend-dev.clouddefenseai.com";
+const AMI_DATA_API = CD_API_URL+"/awsDspmScanInfo/setAmiId?runtimeScanType=DSPM";
 
 type PostInfo struct{
 	Url string;
 	Headers map[string]string;
-	RequestBody []byte;
+	RequestBody map[string]string;
 }
 
-func CreatePostRequest(postInfo PostInfo)(*http.Response,error){
+func (postInfo* PostInfo)CreatePostRequest()(*http.Response,error){
 	client := &http.Client{}
-	req,err := http.NewRequest("POST",postInfo.Url,bytes.NewBuffer(postInfo.RequestBody))
+	data,err := json.Marshal(postInfo.RequestBody)
+	if err != nil{
+		return nil,err
+	}
+	req,err := http.NewRequest("POST",postInfo.Url,bytes.NewBuffer(data))
 	if err != nil{
 		return nil,err
 	}
