@@ -10,6 +10,10 @@ func (amiInfo* AmiInfo)CleanupAmi(imageId string)error{
 	return amiInfo.DeleteAmi(imageId)
 }
 
-func CleanupInstance(ec2Metadata* EC2Metadata,instanceId string)error{
-	return ec2Metadata.TerminateEC2Instance(instanceId)
+func CleanupInstance(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
+	return TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instanceId)
+}
+
+func CleanupEbsVolumes(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
+	return DeleteEbsVolumes(region,accessKeyId,secretAccessKey,sessionToken,instanceId)
 }

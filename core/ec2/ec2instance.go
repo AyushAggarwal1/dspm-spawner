@@ -3,7 +3,6 @@ package ec2
 import (
 	"encoding/base64"
 	"fmt"
-
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/session"
@@ -96,14 +95,20 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 
 	encodedScript := base64.StdEncoding.EncodeToString([]byte(bashScript))
 
+	keyPairName,err := GenerateKeyPair(region,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
+	if err != nil{
+		return "",err
+	}
 	runParams := &ec2.RunInstancesInput{
 		ImageId:      aws.String(ami),
 		InstanceType: aws.String(availableInstanceType),
 		MinCount:     aws.Int64(1),
 		MaxCount:     aws.Int64(1),
-		KeyName:      aws.String("testin-db"),
+		KeyName:      aws.String(keyPairName),
 		UserData:     aws.String(encodedScript),
 	}
+	sentry.CaptureMessage(fmt.Sprintf("Launching EC2 instance with AMI-id %s, region %s, and keypair %s",ami,region,keyPairName))
+	log.Info(fmt.Sprintf("Launching EC2 instance with AMI-id %s, region %s, and keypair %s",ami,region,keyPairName))
 	result, err := svc.RunInstances(runParams)
 	
 	if err != nil {
@@ -116,14 +121,14 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 	return *instanceId, nil
 }
 
-func (ec2Metadata* EC2Metadata)TerminateEC2Instance(instanceId string) error {
+func TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instanceId string) error {
 
 	sess, err := session.NewSession(&aws.Config{
-		Region: aws.String(ec2Metadata.AWSRegion),
+		Region: aws.String(region),
 		Credentials: credentials.NewStaticCredentials(
-			ec2Metadata.AccessKeyId,
-			ec2Metadata.SecretAccessKey,
-			ec2Metadata.SessionToken,
+			accessKeyId,
+			secretAccessKey,
+			sessionToken,
 		),
 	})
 	if err != nil {
@@ -143,8 +148,4 @@ func (ec2Metadata* EC2Metadata)TerminateEC2Instance(instanceId string) error {
 	sentry.CaptureMessage("Terminated the newly created EC2 instance")
 	log.Info("Terminated the newly created EC2 instance")
 	return nil
-}
-
-func WaitForBashScript(){
-
 }

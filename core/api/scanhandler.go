@@ -4,10 +4,10 @@ import (
 	"dspmspawner/core/ec2"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"github.com/go-playground/validator/v10"
 	"github.com/getsentry/sentry-go"
+	"github.com/go-playground/validator/v10"
 	log "github.com/sirupsen/logrus"
+	"net/http"
 )
 
 type HttpResponse struct {
@@ -25,6 +25,71 @@ type ScanParams struct {
 	AwsRegion          string `json:"awsRegion" validate:"required"`
 }
 
+type CleanupMetadata struct {
+	AwsAccessKeyId     string `json:"awsAccessKey" validate:"required"`
+	AwsSecretAccessKey string `json:"awsSecretKey" validate:"required"`
+	AwsSessionToken    string `json:"awsSecretSessionToken" validate:"required"`
+	InstanceId         string `json:"instanceId" validate:"required"`
+	Region             string `json:"region" validate:"required"`
+}
+
+func TerminateScan(data []byte) HttpResponse {
+	var cleanupMetadata CleanupMetadata
+	var httpResponse HttpResponse
+	err := sentry.Init(sentry.ClientOptions{
+		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+		TracesSampleRate: 1.0,
+	})
+	if err != nil {
+		message := fmt.Errorf("error in sentry.Init: %s", err)
+		httpResponse.Message = message.Error()
+		httpResponse.StatusCode = http.StatusInternalServerError
+		return httpResponse
+	}
+	sentry.CaptureMessage("Starting cleanup routine")
+	err = json.Unmarshal(data, &cleanupMetadata)
+	if err != nil {
+		httpResponse.StatusCode = http.StatusBadRequest
+		httpResponse.Message = err.Error()
+		return httpResponse
+	}
+	validate := validator.New()
+	if err = validate.Struct(&httpResponse); err != nil {
+		httpResponse.Message = err.Error()
+		httpResponse.StatusCode = http.StatusInternalServerError
+		return httpResponse
+	}
+	sentry.CaptureMessage("Cleaning up instance")
+	if err = ec2.CleanupInstance(
+		cleanupMetadata.Region,
+		cleanupMetadata.AwsAccessKeyId,
+		cleanupMetadata.AwsSecretAccessKey,
+		cleanupMetadata.AwsSessionToken,
+		cleanupMetadata.InstanceId,
+	); err != nil {
+		httpResponse.Message = err.Error()
+		httpResponse.StatusCode = http.StatusInternalServerError
+		return httpResponse
+	}
+	sentry.CaptureMessage("Cleaning EBS volumes")
+	if err = ec2.DeleteEbsVolumes(
+		cleanupMetadata.Region,
+		cleanupMetadata.AwsAccessKeyId,
+		cleanupMetadata.AwsSecretAccessKey,
+		cleanupMetadata.AwsSessionToken,
+		cleanupMetadata.InstanceId,
+	); err != nil {
+		httpResponse.StatusCode = http.StatusInternalServerError
+		httpResponse.Message = err.Error()
+		return httpResponse
+	}
+	sentry.CaptureMessage("Cleanup routine completed successfully")
+	return HttpResponse{
+		StatusCode: http.StatusOK,
+		Message:    "OK",
+	}
+}
+
 func StartScan(data []byte) HttpResponse {
 	var scanParams ScanParams
 	var httpResponse HttpResponse
@@ -36,7 +101,7 @@ func StartScan(data []byte) HttpResponse {
 		return httpResponse
 	}
 	validate := validator.New()
-	if err = validate.Struct(scanParams); err != nil{
+	if err = validate.Struct(scanParams); err != nil {
 		httpResponse.StatusCode = http.StatusBadRequest
 		httpResponse.Message = err.Error()
 		return httpResponse
