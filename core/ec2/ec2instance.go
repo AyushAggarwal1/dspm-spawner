@@ -105,6 +105,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 		UserData:     aws.String(encodedScript),
 	}
 	result, err := svc.RunInstances(runParams)
+	
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error launching EC2 instance: %s", err))
 		return "", err

@@ -44,7 +44,7 @@ func (amiInfo* AmiInfo)CreateAmi() (*string,error) {
 	})
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error creating new session: %s", err))
-		return nil,err
+		log.Fatal(err)
 	}
 	svc := ec2.New(sess)
 	attributeName := "blockDeviceMapping"
@@ -56,7 +56,7 @@ func (amiInfo* AmiInfo)CreateAmi() (*string,error) {
 	_, err = svc.DescribeInstanceAttribute(describeInstanceAttributeInput)
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error describing instance attribute: %s", err))
-		return nil,err
+		log.Fatal(err)
 	}
 
 	amiName := "dspm-" + common.GenerateRandString(16)
@@ -69,7 +69,7 @@ func (amiInfo* AmiInfo)CreateAmi() (*string,error) {
 
 	res, err := svc.CreateImage(createImageInput)
 	if err != nil {
-		return nil,err
+		log.Fatal(err)
 	}
 	amiId := res.ImageId
 	log.Info("Waiting for AMI to be available...")
@@ -81,6 +81,7 @@ func (amiInfo* AmiInfo)CreateAmi() (*string,error) {
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error waiting for AMI: %s", err))
 		log.Fatal("Error waiting for AMI:", err)
+		return nil,err
 	}
 
 	var postInfo common.PostInfo

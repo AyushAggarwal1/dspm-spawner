@@ -68,6 +68,12 @@ var createAmi = &cobra.Command{
 		if err != nil {
 			message := fmt.Errorf("error in amiInfo.createAmi(): %s", err)
 			sentry.CaptureException(message)
+			x := amiInfo.DeleteAmi(*amiId)
+			if x != nil{
+				message := fmt.Errorf("error in amiInfo.DeleteAMI: %s",x)
+				sentry.CaptureException(message)
+				log.Fatal(message)
+			}
 			log.Fatal(message)
 		}
 		err = amiInfo.DeleteAmi(*amiId)
