@@ -64,12 +64,12 @@ var createAmi = &cobra.Command{
 		amiInfo.AWSRegion = awsregion
 
 		amiId, err := amiInfo.CreateAmiAndStartScan()
-
 		if err != nil {
 			message := fmt.Errorf("error in amiInfo.createAmi(): %s", err)
 			sentry.CaptureException(message)
 			log.Error(message)
 		} else {
+			log.Info("AMI Creation is now complete")
 			err = amiInfo.DeleteAmi(*amiId)
 			if err != nil {
 				message := fmt.Errorf("error in amiInfo.DeleteAMI: %s", err)

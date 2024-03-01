@@ -31,11 +31,13 @@ func HandlePostForAwsLinux(router fiber.Router){
 		response := StartScan(c.Body())
 		return c.Status(response.StatusCode).SendString(response.Message)
 	})	
+
 	router.Post("/start_cleanup",func(c* fiber.Ctx)error{
-		response := TerminateScan(c.Body())
+		response := StartCleanupTask(c.Body())
 		return c.Status(response.StatusCode).SendString(response.Message)
 	})
 }
+
 func HandleGetForAwsLinux(router fiber.Router){
 	router.Get("/run_dspm_scan",func(c* fiber.Ctx)error{
 		return c.Status(http.StatusOK).SendString("Working!")

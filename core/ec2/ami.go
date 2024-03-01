@@ -46,6 +46,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	}
 	svc := ec2.New(sess)
 	attributeName := "blockDeviceMapping"
+	log.Info(amiInfo.InstanceId)
 	describeInstanceAttributeInput := &ec2.DescribeInstanceAttributeInput{
 		InstanceId: aws.String(amiInfo.InstanceId),
 		Attribute:  aws.String(attributeName),
@@ -79,25 +80,6 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 		return nil, fmt.Errorf("error waiting for AMI: %s", err)
 	}
 
-	var postInfo common.PostInfo
-
-	postInfo.Headers = make(map[string]string)
-	postInfo.Url = common.AMI_DATA_API
-	postInfo.Headers["request-secret"] = amiInfo.RequestSecret
-	postBody := make(map[string]string)
-	postBody["instanceScanInfoId"] = amiInfo.InstanceScanInfoId
-	postBody["amiId"] = *amiId
-	postInfo.RequestBody = postBody
-	resp, err := postInfo.CreatePostRequest()
-	if err != nil {
-		sentry.CaptureMessage(fmt.Sprintf("Cleaning up AMI-%s", *amiId))
-		err1 := amiInfo.CleanupAmi(*amiId)
-		if err1 != nil {
-			return nil, fmt.Errorf("error in cleaning up AMI: %s", err1)
-		}
-		return nil, fmt.Errorf("error in CreatePostRequest: %s", err)
-	}
-	defer resp.Body.Close()
 	log.Info("AMI is now available")
 	sentry.CaptureMessage("AMI is now available")
 
@@ -110,7 +92,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	ec2Metadata.InstanceScanInfoId = amiInfo.InstanceScanInfoId
 	ec2Metadata.AWSRegion = amiInfo.AWSRegion
 
-	_, err = LaunchEc2Instance(&ec2Metadata)
+	newInstanceMetadata, err := LaunchEc2Instance(&ec2Metadata)
 	if err != nil {
 		sentry.CaptureMessage(fmt.Sprintf("Cleaning up AMI-%s", *amiId))
 		err1 := amiInfo.CleanupAmi(*amiId)
@@ -120,10 +102,57 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 		return nil, fmt.Errorf("error launching new EC2 instance: %s", err)
 	}
 
+	sentry.CaptureMessage("EC2 launch complete, saving metadata to db")
+
+	postData := make(map[string]string)
+	var postInfo common.PostInfo
+	postInfo.Headers = make(map[string]string)
+	postInfo.Headers["request-secret"] = ec2Metadata.RequestSecret
+	postData["instanceScanInfoId"] = ec2Metadata.InstanceScanInfoId
+	postData["amiId"] = *amiId
+	postData["dspmScannerInstanceId"] = newInstanceMetadata.InstanceId
+	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
+	postInfo.RequestBody = postData
+	resp, err := postInfo.CreatePostRequest()
+
+	if err != nil {
+		message := fmt.Errorf("failed to create post request: %s", err)
+		sentry.CaptureException(message)
+		log.Error(message)
+		if err1 := amiInfo.CleanupAmi(*amiId); err1 != nil {
+			message = fmt.Errorf("failed to cleanup AMI: %s", err1)
+			log.Error(message)
+			sentry.CaptureException(message)
+			return nil, message
+		}
+		if err2 := CleanupInstance(
+			region,
+			ec2Metadata.AccessKeyId,
+			ec2Metadata.SecretAccessKey,
+			ec2Metadata.SessionToken,
+			newInstanceMetadata.InstanceId,
+		); err2 != nil {
+			message = fmt.Errorf("failed to cleanup EC2 instance:%s %s", newInstanceMetadata.InstanceId, err2)
+			log.Error(message)
+			sentry.CaptureException(message)
+			return nil, message
+		}
+		return nil, fmt.Errorf("failed to create post request: %s", err)
+	} else {
+		var data []byte
+		_, err = resp.Body.Read(data)
+		if err != nil {
+			return nil, fmt.Errorf("error in resp.Body.Read: %s", err)
+		}
+		log.Info(string(data))
+		sentry.CaptureMessage(string(data))
+	}
+
 	return amiId, nil
 }
 
 func (amiInfo *AmiInfo) DeleteAmi(imageId string) error {
+	log.Info("Starting deletion for ", imageId)
 	sess, err := session.NewSession(&aws.Config{
 		Region: &amiInfo.AWSRegion,
 		Credentials: credentials.NewStaticCredentials(
@@ -142,5 +171,6 @@ func (amiInfo *AmiInfo) DeleteAmi(imageId string) error {
 	if err != nil {
 		return err
 	}
+	log.Info("Successfully deleted the AMI")
 	return nil
 }

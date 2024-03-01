@@ -1,8 +1,10 @@
 package ec2
 
 import (
+	"dspmspawner/pkg/common"
 	"encoding/base64"
 	"fmt"
+
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/session"
@@ -21,7 +23,12 @@ type EC2Metadata struct {
 	AWSRegion          string
 }
 
-func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
+type NewInstanceMetadata struct{
+	InstanceName string;
+	InstanceId string;
+}
+
+func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
 		TracesSampleRate: 1.0,
@@ -43,7 +50,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 	})
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error creating new session: %s", err))
-		return "", err
+		return nil, err
 	}
 	svc := ec2.New(sess)
 
@@ -61,7 +68,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 		offerings, err := svc.DescribeInstanceTypeOfferings(input)
 		if err != nil {
 			sentry.CaptureException(fmt.Errorf("error describing instance type offerings: %s", err))
-			return "", err
+			return nil, err
 		}
 		if len(offerings.InstanceTypeOfferings) > 0 {
 			availableInstanceType = instanceType
@@ -71,9 +78,16 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 
 	if availableInstanceType == "" {
 		sentry.CaptureException(fmt.Errorf("none of the preferred instance types are available in region %s", region))
-		return "", fmt.Errorf("none of the preferred instance types are available in region %s", region)
-
+		return nil, fmt.Errorf("none of the preferred instance types are available in region %s", region)
 	}
+
+	// 	AwsAccessKeyId     string `json:"awsAccessKey" validate:"required"`
+	// AwsSecretAccessKey string `json:"awsSecretKey" validate:"required"`
+	// AwsSessionToken    string `json:"awsSecretSessionToken" validate:"required"`
+	// InstanceId         string `json:"instanceId" validate:"required"`
+	// Region             string `json:"region" validate:"required"`
+
+
 
 	log.Info("Launching a new EC2 instance of the type ", availableInstanceType, " in the region ", region, " with AMI id ", ami)
 	sentry.CaptureMessage("Launching a new EC2 instance of the type " + availableInstanceType + " in the region " + region + " with AMI id " + ami)
@@ -95,30 +109,43 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (string, error) {
 
 	encodedScript := base64.StdEncoding.EncodeToString([]byte(bashScript))
 
-	keyPairName,err := GenerateKeyPair(region,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
-	if err != nil{
-		return "",err
-	}
+	// keyPairName,err := GenerateKeyPair(region,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
+	// if err != nil{
+	// 	return "",err
+	// }
+	newInstanceName := fmt.Sprintf("dspminstance-%s",common.GenerateRandString(10))
 	runParams := &ec2.RunInstancesInput{
 		ImageId:      aws.String(ami),
 		InstanceType: aws.String(availableInstanceType),
 		MinCount:     aws.Int64(1),
 		MaxCount:     aws.Int64(1),
-		KeyName:      aws.String(keyPairName),
+		KeyName:      aws.String("testin-db"),
 		UserData:     aws.String(encodedScript),
+		TagSpecifications: []*ec2.TagSpecification{
+			{	
+				ResourceType: aws.String("instance"),
+				Tags:[]*ec2.Tag{{
+					Key: aws.String("Name"),
+					Value:aws.String(newInstanceName),
+				}},
+			},
+		},
 	}
-	sentry.CaptureMessage(fmt.Sprintf("Launching EC2 instance with AMI-id %s, region %s, and keypair %s",ami,region,keyPairName))
-	log.Info(fmt.Sprintf("Launching EC2 instance with AMI-id %s, region %s, and keypair %s",ami,region,keyPairName))
+
 	result, err := svc.RunInstances(runParams)
 	
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error launching EC2 instance: %s", err))
-		return "", err
+		return nil, err
 	}
 	instanceId := result.Instances[0].InstanceId
 	log.Info("Created a new EC2 instance with instance id ", *instanceId)
 	sentry.CaptureMessage("Created a new EC2 instance with instance id " + *instanceId)
-	return *instanceId, nil
+
+	var newInstanceMetadata NewInstanceMetadata
+	newInstanceMetadata.InstanceId = *instanceId
+	newInstanceMetadata.InstanceName = newInstanceName
+	return &newInstanceMetadata, nil
 }
 
 func TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instanceId string) error {

@@ -3,16 +3,23 @@ package common
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 )
 
 const CD_API_URL = "https://acs-backend-dev.clouddefenseai.com";
-const AMI_DATA_API = CD_API_URL+"/awsDspmScanInfo/setAmiId?runtimeScanType=DSPM";
+const AMI_SETTER_API = CD_API_URL+"/awsDspmScanInfo/setAmiIdAndInstanceDetails";
+const AMI_GETTER_API = CD_API_URL + "/awsDspmScanInfo/getAmiIdInstanceDetails"
 
 type PostInfo struct{
 	Url string;
 	Headers map[string]string;
 	RequestBody map[string]string;
+}
+
+type GetInfo struct{
+	Url string;
+	Headers map[string]string;
 }
 
 func (postInfo* PostInfo)CreatePostRequest()(*http.Response,error){
@@ -31,6 +38,23 @@ func (postInfo* PostInfo)CreatePostRequest()(*http.Response,error){
 	resp,err := client.Do(req)
 	if err != nil{
 		return nil,err
+	}
+	defer resp.Body.Close()
+	return resp,nil
+}
+
+func (getInfo* GetInfo)CreateGetRequest()(*http.Response,error){
+	client := &http.Client{}
+	req,err := http.NewRequest("GET",getInfo.Url,nil)
+	if err != nil{
+		return nil,fmt.Errorf("get request failed: %s",err)
+	}
+	for key,value := range getInfo.Headers{
+		req.Header.Set(key,value)
+	}
+	resp,err := client.Do(req)
+	if err != nil{
+		return nil,fmt.Errorf("failed to send req: %s",err)
 	}
 	defer resp.Body.Close()
 	return resp,nil
