@@ -108,6 +108,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	ec2Metadata.AmiID = *amiId
 	ec2Metadata.RequestSecret = amiInfo.RequestSecret
 	ec2Metadata.InstanceScanInfoId = amiInfo.InstanceScanInfoId
+	ec2Metadata.AWSRegion = amiInfo.AWSRegion
 
 	_, err = LaunchEc2Instance(&ec2Metadata)
 	if err != nil {
