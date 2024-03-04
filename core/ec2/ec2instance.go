@@ -119,7 +119,6 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 		InstanceType: aws.String(availableInstanceType),
 		MinCount:     aws.Int64(1),
 		MaxCount:     aws.Int64(1),
-		KeyName:      aws.String("testin-db"),
 		UserData:     aws.String(encodedScript),
 		TagSpecifications: []*ec2.TagSpecification{
 			{	
