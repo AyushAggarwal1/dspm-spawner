@@ -106,6 +106,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 
 	postData := make(map[string]string)
 	var postInfo common.PostInfo
+	postInfo.Url = common.AMI_SETTER_API
 	postInfo.Headers = make(map[string]string)
 	postInfo.Headers["request-secret"] = ec2Metadata.RequestSecret
 	postData["instanceScanInfoId"] = ec2Metadata.InstanceScanInfoId
