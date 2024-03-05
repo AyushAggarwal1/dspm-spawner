@@ -115,7 +115,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
 	postInfo.RequestBody = postData
 	sentry.CaptureMessage("Sending instance metadata to backend..")
-	resp, err := postInfo.CreatePostRequest()
+	_, err = postInfo.CreatePostRequest()
 
 	if err != nil {
 		message := fmt.Errorf("failed to create post request: %s", err)
@@ -140,16 +140,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 			return nil, message
 		}
 		return nil, fmt.Errorf("failed to create post request: %s", err)
-	} else {
-		var data []byte
-		_, err = resp.Body.Read(data)
-		if err != nil {
-			return nil, fmt.Errorf("error in resp.Body.Read: %s", err)
-		}
-		log.Info(string(data))
-		sentry.CaptureMessage(string(data))
-	}
-
+	} 
 	return amiId, nil
 }
 
