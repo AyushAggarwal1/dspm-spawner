@@ -194,7 +194,7 @@ func StartScan(data []byte) HttpResponse {
 			sentry.CaptureException(message)
 			return httpResponse
 		} else {
-			sentry.CaptureMessage(fmt.Sprintf("Successfutlly deleteed AMI-%s", *amiId))
+			sentry.CaptureMessage(fmt.Sprintf("Successfutlly deleted AMI-%s", *amiId))
 		}
 	}
 	return HttpResponse{
