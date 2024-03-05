@@ -81,7 +81,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	}
 
 	log.Info("AMI is now available")
-	sentry.CaptureMessage("AMI is now available")
+	sentry.CaptureMessage(fmt.Sprintf("AMI-%s is now available",*amiId))
 
 	var ec2Metadata EC2Metadata
 	ec2Metadata.AccessKeyId = amiInfo.AccessKeyId
@@ -114,6 +114,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	postData["dspmScannerInstanceId"] = newInstanceMetadata.InstanceId
 	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
 	postInfo.RequestBody = postData
+	sentry.CaptureMessage("Sending instance metadata to backend..")
 	resp, err := postInfo.CreatePostRequest()
 
 	if err != nil {
