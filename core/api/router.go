@@ -28,6 +28,7 @@ func StartRouter(){
 
 func HandlePostForAwsLinux(router fiber.Router){
 	router.Post("/run_dspm_scan",func(c* fiber.Ctx)error{
+		log.Info(string(c.Body()))
 		response := StartScan(c.Body())
 		return c.Status(response.StatusCode).SendString(response.Message)
 	})	
@@ -39,6 +40,9 @@ func HandlePostForAwsLinux(router fiber.Router){
 }
 
 func HandleGetForAwsLinux(router fiber.Router){
+	router.Get("/version",func(c* fiber.Ctx)error{
+		return c.Status(http.StatusOK).SendString("version 1.0")
+	})
 	router.Get("/run_dspm_scan",func(c* fiber.Ctx)error{
 		return c.Status(http.StatusOK).SendString("Working!")
 	})
