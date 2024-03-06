@@ -203,59 +203,51 @@ func StartScan(data []byte) HttpResponse {
 	}
 }
 
-// func TerminateScan(data []byte) HttpResponse {
-// 	var cleanupMetadata CleanupMetadata
-// 	var httpResponse HttpResponse
-// 	err := sentry.Init(sentry.ClientOptions{
-// 		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
-// 		TracesSampleRate: 1.0,
-// 	})
-// 	if err != nil {
-// 		message := fmt.Errorf("error in sentry.Init: %s", err)
-// 		httpResponse.Message = message.Error()
-// 		httpResponse.StatusCode = http.StatusInternalServerError
-// 		return httpResponse
-// 	}
-// 	sentry.CaptureMessage("Starting cleanup routine")
-// 	err = json.Unmarshal(data, &cleanupMetadata)
-// 	if err != nil {
-// 		httpResponse.StatusCode = http.StatusBadRequest
-// 		httpResponse.Message = err.Error()
-// 		return httpResponse
-// 	}
-// 	validate := validator.New()
-// 	if err = validate.Struct(&httpResponse); err != nil {
-// 		httpResponse.Message = err.Error()
-// 		httpResponse.StatusCode = http.StatusInternalServerError
-// 		return httpResponse
-// 	}
-// 	sentry.CaptureMessage("Cleaning up instance")
-// 	if err = ec2.CleanupInstance(
-// 		cleanupMetadata.Region,
-// 		cleanupMetadata.AwsAccessKeyId,
-// 		cleanupMetadata.AwsSecretAccessKey,
-// 		cleanupMetadata.AwsSessionToken,
-// 		cleanupMetadata.InstanceId,
-// 	); err != nil {
-// 		httpResponse.Message = err.Error()
-// 		httpResponse.StatusCode = http.StatusInternalServerError
-// 		return httpResponse
-// 	}
-// 	sentry.CaptureMessage("Cleaning EBS volumes")
-// 	if err = ec2.DeleteEbsVolumes(
-// 		cleanupMetadata.Region,
-// 		cleanupMetadata.AwsAccessKeyId,
-// 		cleanupMetadata.AwsSecretAccessKey,
-// 		cleanupMetadata.AwsSessionToken,
-// 		cleanupMetadata.InstanceId,
-// 	); err != nil {
-// 		httpResponse.StatusCode = http.StatusInternalServerError
-// 		httpResponse.Message = err.Error()
-// 		return httpResponse
-// 	}
-// 	sentry.CaptureMessage("Cleanup routine completed successfully")
-// 	return HttpResponse{
-// 		StatusCode: http.StatusOK,
-// 		Message:    "OK",
-// 	}
-// }
+type AwsAuthParams struct{
+	AwsAccessKeyId string `json:"awsAccessKeyId"`
+	AwsSecretAccessKey string `json:"awsSecretAccessKey"`
+	SessionToken string `json:"awsSessionToken"`
+	InstanceId string `json:"instanceId"`
+	AwsRegion string `json:"awsRegion"`
+}
+
+func CustomInstanceCleanup(data []byte)HttpResponse{
+	var awsAuthParams AwsAuthParams
+	var response HttpResponse
+	if err := json.Unmarshal(data,&awsAuthParams);err != nil{
+		response.StatusCode = http.StatusBadRequest
+		response.Message = fmt.Errorf("error in unmarshaling: %s",err).Error()
+		return response
+	}
+	validate := validator.New()
+	if err := validate.Struct(awsAuthParams) ; err != nil{
+		response.StatusCode = http.StatusBadRequest
+		response.Message = fmt.Errorf("error in validator: %s",err).Error()
+		return response
+	}
+	// if err := ec2.CleanupEbsVolumes(
+	// 	awsAuthParams.AwsRegion,
+	// 	awsAuthParams.AwsAccessKeyId,
+	// 	awsAuthParams.AwsSecretAccessKey,
+	// 	awsAuthParams.SessionToken,
+	// 	awsAuthParams.InstanceId,
+	// );err != nil{
+	// 	response.StatusCode = http.StatusInternalServerError
+	// 	response.Message = err.Error()
+	// 	return response
+	// }
+	if err := ec2.CleanupInstance(
+		awsAuthParams.AwsRegion,
+		awsAuthParams.AwsAccessKeyId,
+		awsAuthParams.AwsSecretAccessKey,
+		awsAuthParams.SessionToken,
+		awsAuthParams.InstanceId,
+	);err != nil{
+		response.StatusCode = http.StatusInternalServerError
+		response.Message = err.Error()
+		return response
+	}
+	response.Message = "OK"
+	response.StatusCode = http.StatusOK
+	return response
+}

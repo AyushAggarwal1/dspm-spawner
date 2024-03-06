@@ -93,6 +93,8 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	ec2Metadata.AWSRegion = amiInfo.AWSRegion
 
 	newInstanceMetadata, err := LaunchEc2Instance(&ec2Metadata)
+	log.Info(newInstanceMetadata.InstanceId)
+	log.Info(newInstanceMetadata.InstanceName)
 	if err != nil {
 		sentry.CaptureMessage(fmt.Sprintf("Cleaning up AMI-%s", *amiId))
 		err1 := amiInfo.CleanupAmi(*amiId)
@@ -105,15 +107,23 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	sentry.CaptureMessage("EC2 launch complete, saving metadata to db")
 
 	postData := make(map[string]string)
+	
+	// Save this data to the database
 	var postInfo common.PostInfo
 	postInfo.Url = common.AMI_SETTER_API
 	postInfo.Headers = make(map[string]string)
 	postInfo.Headers["request-secret"] = ec2Metadata.RequestSecret
+	postInfo.Headers["Content-Type"] = "application/json"
 	postData["instanceScanInfoId"] = ec2Metadata.InstanceScanInfoId
 	postData["amiId"] = *amiId
 	postData["dspmScannerInstanceId"] = newInstanceMetadata.InstanceId
 	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
 	postInfo.RequestBody = postData
+	
+	for key,val := range postData{
+		log.Info("Found ",key,val)
+	}
+
 	sentry.CaptureMessage("Sending instance metadata to backend..")
 	_, err = postInfo.CreatePostRequest()
 

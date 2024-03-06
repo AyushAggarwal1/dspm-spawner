@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -21,22 +22,37 @@ func StartRouter(){
 	
 	HandleGetForAwsLinux(awsLinuxGroup)
 	HandlePostForAwsLinux(awsLinuxGroup)
-	
+	HandlePostForDebugDspmCleanup(app)
 	err := app.Listen(fmt.Sprintf(":%s",port))
 	log.Fatal(err)
 }
 
+
+func HandlePostForDebugDspmCleanup(app* fiber.App){
+	app.Post("/cleanup",func(c* fiber.Ctx)error{
+		response := CustomInstanceCleanup(c.Body())
+		return c.Status(response.StatusCode).SendString(response.Message)
+	})
+}
+
+type ReturnData struct{
+	Status string `json:"status"`
+}
 func HandlePostForAwsLinux(router fiber.Router){
 	router.Post("/run_dspm_scan",func(c* fiber.Ctx)error{
 		log.Info(string(c.Body()))
 		response := StartScan(c.Body())
-		return c.Status(response.StatusCode).SendString(response.Message)
+		var data ReturnData
+		data.Status = response.Message
+		buffer,_ := json.Marshal(data)
+		return c.Status(response.StatusCode).SendString(string(buffer))
 	})	
 
 	router.Post("/start_cleanup",func(c* fiber.Ctx)error{
 		response := StartCleanupTask(c.Body())
 		return c.Status(response.StatusCode).SendString(response.Message)
 	})
+
 }
 
 func HandleGetForAwsLinux(router fiber.Router){
