@@ -204,27 +204,41 @@ func StartScan(data []byte) HttpResponse {
 }
 
 type AwsAuthParams struct{
-	AwsAccessKeyId string `json:"awsAccessKeyId"`
-	AwsSecretAccessKey string `json:"awsSecretAccessKey"`
-	SessionToken string `json:"awsSessionToken"`
-	InstanceId string `json:"instanceId"`
-	AwsRegion string `json:"awsRegion"`
+	AwsAccessKeyId string `json:"awsAccessKeyId" validate:"required"`
+	AwsSecretAccessKey string `json:"awsSecretAccessKey" validate:"required"`
+	SessionToken string `json:"awsSessionToken" validate:"required"`
+	InstanceId string `json:"instanceId" validate:"required"`
+	AwsRegion string `json:"awsRegion" validate:"required"`
+	InstanceScanInfoId string `json:"instanceScanInfoId" validate:"required"`
 }
 
 func CustomInstanceCleanup(data []byte)HttpResponse{
 	var awsAuthParams AwsAuthParams
 	var response HttpResponse
+	if err := sentry.Init(sentry.ClientOptions{
+		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+		TracesSampleRate: 1.0,
+	}); err != nil {
+		response.StatusCode = http.StatusInternalServerError
+		response.Message = err.Error()
+		return response
+	}
 	if err := json.Unmarshal(data,&awsAuthParams);err != nil{
 		response.StatusCode = http.StatusBadRequest
+		sentry.CaptureException(fmt.Errorf("error in unmarshaling during termination"))
 		response.Message = fmt.Errorf("error in unmarshaling: %s",err).Error()
 		return response
 	}
+	log.Info(string(data))
 	validate := validator.New()
 	if err := validate.Struct(awsAuthParams) ; err != nil{
 		response.StatusCode = http.StatusBadRequest
 		response.Message = fmt.Errorf("error in validator: %s",err).Error()
+		sentry.CaptureException(fmt.Errorf("error in validator: %s",err))
 		return response
 	}
+	mesg := fmt.Sprintf("Received request for termination of instance-%s, with instanceScanInfoId-%s",awsAuthParams.InstanceId,awsAuthParams.InstanceScanInfoId)
+	sentry.CaptureMessage(mesg)
 	// if err := ec2.CleanupEbsVolumes(
 	// 	awsAuthParams.AwsRegion,
 	// 	awsAuthParams.AwsAccessKeyId,
@@ -247,6 +261,8 @@ func CustomInstanceCleanup(data []byte)HttpResponse{
 		response.Message = err.Error()
 		return response
 	}
+	mesg = fmt.Sprintf("Terminated instance-%s, with instanceScanInfoId-%s",awsAuthParams.InstanceId,awsAuthParams.InstanceScanInfoId)
+	sentry.CaptureMessage(mesg)
 	response.Message = "OK"
 	response.StatusCode = http.StatusOK
 	return response
