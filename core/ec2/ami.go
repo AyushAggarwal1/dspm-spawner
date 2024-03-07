@@ -92,6 +92,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	ec2Metadata.RequestSecret = amiInfo.RequestSecret
 	ec2Metadata.InstanceScanInfoId = amiInfo.InstanceScanInfoId
 	ec2Metadata.AWSRegion = amiInfo.AWSRegion
+	ec2Metadata.OriginalInstanceId = amiInfo.InstanceId
 
 	newInstanceMetadata, err := LaunchEc2Instance(&ec2Metadata)
 	log.Info(newInstanceMetadata.InstanceId)
@@ -114,19 +115,20 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	postInfo.Url = common.AMI_SETTER_API
 	postInfo.Headers = make(map[string]string)
 	postInfo.Headers["request-secret"] = ec2Metadata.RequestSecret
-	postInfo.Headers["Content-Type"] = "application/json"
 	postData["instanceScanInfoId"] = ec2Metadata.InstanceScanInfoId
 	postData["amiId"] = *amiId
 	postData["dspmScannerInstanceId"] = newInstanceMetadata.InstanceId
 	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
-	postInfo.RequestBody = postData
+	postInfo.RequestBody,_ = json.Marshal(postData)
+
+	log.Info("AMI_SETTER_API: ",postInfo.Url)
 	
 	logData,_ := json.Marshal(postData)
 	sentry.CaptureMessage(string(logData))
 	log.Info(string(logData))
 
 	sentry.CaptureMessage("Sending instance metadata to backend..")
-	_, err = postInfo.CreatePostRequest()
+	resp, err := postInfo.CreatePostRequest()
 
 	if err != nil {
 		message := fmt.Errorf("failed to create post request: %s", err)
@@ -151,7 +153,16 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 			return nil, message
 		}
 		return nil, fmt.Errorf("failed to create post request: %s", err)
-	} 
+	} else{
+		var data []byte
+		_,err := resp.Body.Read(data)
+		if err != nil{
+			log.Info("Failed to read response from AMI_SETTER_API")
+		}else{
+			log.Info(string(data))
+		}
+		defer resp.Body.Close()
+	}
 	return amiId, nil
 }
 

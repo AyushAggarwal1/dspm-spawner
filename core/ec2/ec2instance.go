@@ -21,6 +21,7 @@ type EC2Metadata struct {
 	RequestSecret      string
 	InstanceScanInfoId string
 	AWSRegion          string
+	OriginalInstanceId string
 }
 
 type NewInstanceMetadata struct{
@@ -54,6 +55,26 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 		return nil, err
 	}
 	svc := ec2.New(sess)
+
+	// Retrieve the subnet id of the original instance
+	descInst,err := svc.DescribeInstances(&ec2.DescribeInstancesInput{
+		InstanceIds: []*string{aws.String(ec2Metadata.OriginalInstanceId)},
+	})
+	var subnetID string
+	if err != nil{
+		errMsg := fmt.Errorf("error in DescribeInstances: %s",err)
+		sentry.CaptureException(errMsg)
+		return nil,err
+	}
+	if len(descInst.Reservations) > 0 && len(descInst.Reservations[0].Instances) > 0 {
+		subnetID = aws.StringValue(descInst.Reservations[0].Instances[0].SubnetId)
+		log.Info("Subnet ID:", subnetID)
+		sentry.CaptureMessage(fmt.Sprintf("SubnetID: %s",subnetID))
+	} else {
+		errMsg := fmt.Errorf("error, instance not found")
+		sentry.CaptureException(errMsg)
+		return nil,errMsg
+	}
 
 	var availableInstanceType string
 	for _, instanceType := range preferredInstanceTypes {
@@ -138,6 +159,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 			{
 				AssociatePublicIpAddress: aws.Bool(true), 
 				DeviceIndex:               aws.Int64(0), 
+				SubnetId: aws.String(subnetID),
 			},
 		},
 	}

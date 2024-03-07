@@ -2,7 +2,6 @@ package common
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/http"
 )
@@ -14,7 +13,7 @@ const AMI_GETTER_API = CD_API_URL + "/awsDspmScanInfo/getAmiIdInstanceDetails"
 type PostInfo struct{
 	Url string;
 	Headers map[string]string;
-	RequestBody map[string]string;
+	RequestBody []byte;
 }
 
 type GetInfo struct{
@@ -24,24 +23,41 @@ type GetInfo struct{
 
 func (postInfo* PostInfo)CreatePostRequest()(*http.Response,error){
 	client := &http.Client{}
-	data,err := json.Marshal(postInfo.RequestBody)
-	if err != nil{
-		return nil,err
-	}
-	req,err := http.NewRequest("POST",postInfo.Url,bytes.NewBuffer(data))
+	req,err := http.NewRequest("POST",postInfo.Url,bytes.NewBuffer(postInfo.RequestBody))
 	if err != nil{
 		return nil,err
 	}
 	for key,value := range postInfo.Headers{
 		req.Header.Set(key,value)
 	}
+	req.Header.Set("Content-Type","application/json")
 	resp,err := client.Do(req)
 	if err != nil{
 		return nil,err
 	}
-	defer resp.Body.Close()
 	return resp,nil
 }
+
+// func (postInfo* PostInfo)CreatePostRequest()(*http.Response,error){
+// 	client := &http.Client{}
+// 	data,err := json.Marshal(postInfo.RequestBody)
+// 	if err != nil{
+// 		return nil,err
+// 	}
+// 	req,err := http.NewRequest("POST",postInfo.Url,bytes.NewBuffer(data))
+// 	if err != nil{
+// 		return nil,err
+// 	}
+// 	for key,value := range postInfo.Headers{
+// 		req.Header.Set(key,value)
+// 	}
+// 	resp,err := client.Do(req)
+// 	if err != nil{
+// 		return nil,err
+// 	}
+// 	defer resp.Body.Close()
+// 	return resp,nil
+// }
 
 func (getInfo* GetInfo)CreateGetRequest()(*http.Response,error){
 	client := &http.Client{}
