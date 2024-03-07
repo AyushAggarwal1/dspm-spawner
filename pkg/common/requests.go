@@ -2,13 +2,11 @@ package common
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"io/ioutil"
-	"net/http"
-	"strings"
-
 	log "github.com/sirupsen/logrus"
+	"net/http"
+	"os/exec"
+	"strings"
 )
 
 const CD_API_URL = "https://acs-backend-dev.clouddefenseai.com"
@@ -26,15 +24,15 @@ type GetInfo struct {
 	Headers map[string]string
 }
 
-func CreatePostRequestV2(amiSetterUrl, amiID, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId, requestSecret string)error {
+func CreatePostRequestV2(amiSetterUrl, amiID, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId, requestSecret string) error {
 	url := amiSetterUrl
 	method := "POST"
 
-	payloadStr := fmt.Sprintf(`{"amiId":%s,"dspmScannerInstanceId":%s,"dspmScannerInstanceName":%s,"instanceScanInfoId":%s}`,amiID,dspmScannerInstanceId,dspmScannerInstanceName,instanceScanInfoId)
+	payloadStr := fmt.Sprintf(`{"amiId":%s,"dspmScannerInstanceId":%s,"dspmScannerInstanceName":%s,"instanceScanInfoId":%s}`, amiID, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId)
 	payload := strings.NewReader(payloadStr)
-	log.Info("Found the payload: ",payloadStr)
-	log.Info("Found the request-secret: ",requestSecret)
-	log.Info("Sending request to the URL: ",amiSetterUrl)
+	log.Info("Found the payload: ", payloadStr)
+	log.Info("Found the request-secret: ", requestSecret)
+	log.Info("Sending request to the URL: ", amiSetterUrl)
 	client := &http.Client{}
 	req, err := http.NewRequest(method, url, payload)
 
@@ -109,55 +107,61 @@ func (getInfo *GetInfo) CreateGetRequest() (*http.Response, error) {
 	return resp, nil
 }
 
-
-func CreatePostForSavingCleanupData(url,amiId,dspmScannerInstanceId,dspmScannerInstanceName,instanceScanInfoId,requestSecret string)error{
-	payload := struct {
-		AmiId                   string `json:"amiId"`
-		DspmScannerInstanceId   string `json:"dspmScannerInstanceId"`
-		DspmScannerInstanceName string `json:"dspmScannerInstanceName"`
-		InstanceScanInfoId      string `json:"instanceScanInfoId"`
-	}{
-		AmiId:                   amiId,
-		DspmScannerInstanceId:   dspmScannerInstanceId,
-		DspmScannerInstanceName: dspmScannerInstanceName,
-		InstanceScanInfoId:      instanceScanInfoId,
-	}
-
-	// Marshal the payload into JSON
-	payloadBytes, err := json.Marshal(payload)
+func CreatePostForSavingCleanupData(url, amiId, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId, requestSecret string) error {
+	cmd := fmt.Sprintf(`curl -X POST https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails -H 'Content-Type: application/json' -H 'request-secret: %s' -d '{"amiId":"ami-095b8f3af9376353c","dspmScannerInstanceId":"%s","dspmScannerInstanceName":"%s","instanceScanInfoId":"%s"}'`,
+		requestSecret, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId)
+	_, err := exec.Command("bash", "-c", cmd).Output()
 	if err != nil {
-		fmt.Println("Error marshalling payload:", err)
-		return err
+		return fmt.Errorf("error in curl: %s", err)
 	}
-
-	// Create a new request
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(payloadBytes))
-	if err != nil {
-		fmt.Println("Error creating request:", err)
-		return err
-	}
-
-	// Set headers
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("request-secret", requestSecret)
-
-	// Perform the request
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		fmt.Println("Error performing request:", err)
-		return err
-	}
-	defer resp.Body.Close()
-
-	// Read the response body
-	body, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		fmt.Println("Error reading response body:", err)
-		return err
-	}
-
-	fmt.Println("Response Status:", resp.Status)
-	fmt.Println("Response Body:", string(body))
 	return nil
+	// payload := struct {
+	// 	AmiId                   string `json:"amiId"`
+	// 	DspmScannerInstanceId   string `json:"dspmScannerInstanceId"`
+	// 	DspmScannerInstanceName string `json:"dspmScannerInstanceName"`
+	// 	InstanceScanInfoId      string `json:"instanceScanInfoId"`
+	// }{
+	// 	AmiId:                   amiId,
+	// 	DspmScannerInstanceId:   dspmScannerInstanceId,
+	// 	DspmScannerInstanceName: dspmScannerInstanceName,
+	// 	InstanceScanInfoId:      instanceScanInfoId,
+	// }
+
+	// // Marshal the payload into JSON
+	// payloadBytes, err := json.Marshal(payload)
+	// if err != nil {
+	// 	fmt.Println("Error marshalling payload:", err)
+	// 	return err
+	// }
+
+	// // Create a new request
+	// req, err := http.NewRequest("POST", url, bytes.NewBuffer(payloadBytes))
+	// if err != nil {
+	// 	fmt.Println("Error creating request:", err)
+	// 	return err
+	// }
+
+	// // Set headers
+	// req.Header.Set("Content-Type", "application/json")
+	// req.Header.Set("request-secret", requestSecret)
+
+	// // Perform the request
+	// client := &http.Client{}
+	// resp, err := client.Do(req)
+	// if err != nil {
+	// 	fmt.Println("Error performing request:", err)
+	// 	return err
+	// }
+	// defer resp.Body.Close()
+
+	// // Read the response body
+	// body, err := ioutil.ReadAll(resp.Body)
+	// if err != nil {
+	// 	fmt.Println("Error reading response body:", err)
+	// 	return err
+	// }
+
+	// fmt.Println("Response Status:", resp.Status)
+	// fmt.Println("Response Body:", string(body))
+	// return nil
 }
