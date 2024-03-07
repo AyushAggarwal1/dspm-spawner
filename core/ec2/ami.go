@@ -129,14 +129,13 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 
 	amiSetterUrl := "https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails"
 	sentry.CaptureMessage("Sending instance metadata to backend..")
-	if err = common.CreatePostRequestV2(
+	if err = common.CreatePostForSavingCleanupData(
 		amiSetterUrl,
 		*amiId,
 		newInstanceMetadata.InstanceId,
 		newInstanceMetadata.InstanceName,
 		ec2Metadata.InstanceScanInfoId,
 		ec2Metadata.RequestSecret,
-
 	);err != nil {
 		message := fmt.Errorf("failed to create post request: %s", err)
 		sentry.CaptureException(message)

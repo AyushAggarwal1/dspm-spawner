@@ -2,9 +2,12 @@ package common
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"net/http"
 	"strings"
+
 	log "github.com/sirupsen/logrus"
 )
 
@@ -104,4 +107,57 @@ func (getInfo *GetInfo) CreateGetRequest() (*http.Response, error) {
 	}
 	defer resp.Body.Close()
 	return resp, nil
+}
+
+
+func CreatePostForSavingCleanupData(url,amiId,dspmScannerInstanceId,dspmScannerInstanceName,instanceScanInfoId,requestSecret string)error{
+	payload := struct {
+		AmiId                   string `json:"amiId"`
+		DspmScannerInstanceId   string `json:"dspmScannerInstanceId"`
+		DspmScannerInstanceName string `json:"dspmScannerInstanceName"`
+		InstanceScanInfoId      string `json:"instanceScanInfoId"`
+	}{
+		AmiId:                   amiId,
+		DspmScannerInstanceId:   dspmScannerInstanceId,
+		DspmScannerInstanceName: dspmScannerInstanceName,
+		InstanceScanInfoId:      instanceScanInfoId,
+	}
+
+	// Marshal the payload into JSON
+	payloadBytes, err := json.Marshal(payload)
+	if err != nil {
+		fmt.Println("Error marshalling payload:", err)
+		return err
+	}
+
+	// Create a new request
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer(payloadBytes))
+	if err != nil {
+		fmt.Println("Error creating request:", err)
+		return err
+	}
+
+	// Set headers
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("request-secret", requestSecret)
+
+	// Perform the request
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		fmt.Println("Error performing request:", err)
+		return err
+	}
+	defer resp.Body.Close()
+
+	// Read the response body
+	body, err := ioutil.ReadAll(resp.Body)
+	if err != nil {
+		fmt.Println("Error reading response body:", err)
+		return err
+	}
+
+	fmt.Println("Response Status:", resp.Status)
+	fmt.Println("Response Body:", string(body))
+	return nil
 }
