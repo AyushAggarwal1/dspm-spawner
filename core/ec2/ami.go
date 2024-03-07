@@ -127,10 +127,17 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	sentry.CaptureMessage(string(logData))
 	log.Info(string(logData))
 
+	amiSetterUrl := "https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails"
 	sentry.CaptureMessage("Sending instance metadata to backend..")
-	resp, err := postInfo.CreatePostRequest()
+	if err = common.CreatePostRequestV2(
+		amiSetterUrl,
+		*amiId,
+		newInstanceMetadata.InstanceId,
+		newInstanceMetadata.InstanceName,
+		ec2Metadata.InstanceScanInfoId,
+		ec2Metadata.RequestSecret,
 
-	if err != nil {
+	);err != nil {
 		message := fmt.Errorf("failed to create post request: %s", err)
 		sentry.CaptureException(message)
 		log.Error(message)
@@ -153,16 +160,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 			return nil, message
 		}
 		return nil, fmt.Errorf("failed to create post request: %s", err)
-	} else{
-		var data []byte
-		_,err := resp.Body.Read(data)
-		if err != nil{
-			log.Info("Failed to read response from AMI_SETTER_API")
-		}else{
-			log.Info(string(data))
-		}
-		defer resp.Body.Close()
-	}
+	} 
 	return amiId, nil
 }
 
