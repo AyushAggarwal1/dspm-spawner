@@ -37,10 +37,6 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 		log.Fatalf("sentry.Init: %s", err)
 	}
 
-	sentry.CaptureMessage(fmt.Sprintf("Temp AWS Access Key: %s",ec2Metadata.AccessKeyId))
-	sentry.CaptureMessage(fmt.Sprintf("Temp AWS Secret Key: %s",ec2Metadata.SecretAccessKey))
-	sentry.CaptureMessage(fmt.Sprintf("Temp AWS Session Token: %s",ec2Metadata.SessionToken))
-	sentry.CaptureMessage(fmt.Sprintf("Temp AWS region: %s",ec2Metadata.AWSRegion))
 
 	region := ec2Metadata.AWSRegion
 	ami := ec2Metadata.AmiID
@@ -162,7 +158,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 }
 
 func TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instanceId string) error {
-
+	log.Info("Terminating the EC2 instance ",instanceId," in region ",region)
 	sess, err := session.NewSession(&aws.Config{
 		Region: aws.String(region),
 		Credentials: credentials.NewStaticCredentials(
@@ -185,7 +181,7 @@ func TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instan
 		sentry.CaptureException(fmt.Errorf("error terminating EC2 instance: %s", err))
 		return err
 	}
-	sentry.CaptureMessage("Terminated the newly created EC2 instance")
+	sentry.CaptureMessage(fmt.Sprintf("Terminated the EC2 instance: %s",instanceId))
 	log.Info("Terminated the newly created EC2 instance")
 	return nil
 }

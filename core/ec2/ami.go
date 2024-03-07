@@ -2,6 +2,7 @@ package ec2
 
 import (
 	"dspmspawner/pkg/common"
+	"encoding/json"
 	"fmt"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -120,9 +121,9 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
 	postInfo.RequestBody = postData
 	
-	for key,val := range postData{
-		log.Info("Found ",key,val)
-	}
+	logData,_ := json.Marshal(postData)
+	sentry.CaptureMessage(string(logData))
+	log.Info(string(logData))
 
 	sentry.CaptureMessage("Sending instance metadata to backend..")
 	_, err = postInfo.CreatePostRequest()
