@@ -108,8 +108,10 @@ func (getInfo *GetInfo) CreateGetRequest() (*http.Response, error) {
 }
 
 func CreatePostForSavingCleanupData(url, amiId, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId, requestSecret string) error {
-	cmd := fmt.Sprintf(`curl -X POST https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails -H 'Content-Type: application/json' -H 'request-secret: %s' -d '{"amiId":"ami-095b8f3af9376353c","dspmScannerInstanceId":"%s","dspmScannerInstanceName":"%s","instanceScanInfoId":"%s"}'`,
-		requestSecret, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId)
+	cmd := fmt.Sprintf(`curl -X POST https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails -H 'Content-Type: application/json' -H 'request-secret: %s' -d '{"amiId":"%s","dspmScannerInstanceId":"%s","dspmScannerInstanceName":"%s","instanceScanInfoId":"%s"}'`,
+		requestSecret,amiId, dspmScannerInstanceId, dspmScannerInstanceName, instanceScanInfoId)
+	log.Info("Executing request using curl")
+	log.Info(cmd)
 	_, err := exec.Command("bash", "-c", cmd).Output()
 	if err != nil {
 		return fmt.Errorf("error in curl: %s", err)
