@@ -4,8 +4,6 @@ import (
 	"dspmspawner/pkg/common"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/url"
 	"os"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -33,28 +31,28 @@ type AmiInfo struct {
 	AWSRegion          string
 }
 
-func sendGetRequest(url string, params url.Values, headers map[string]string) error {
-	url += "?" + params.Encode()
-	client := &http.Client{}
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return err
-	}
+// func sendGetRequest(url string, params url.Values, headers map[string]string) error {
+// 	url += "?" + params.Encode()
+// 	client := &http.Client{}
+// 	req, err := http.NewRequest("GET", url, nil)
+// 	if err != nil {
+// 		return err
+// 	}
 
-	for key, value := range headers {
-		req.Header.Set(key, value)
-	}
+// 	for key, value := range headers {
+// 		req.Header.Set(key, value)
+// 	}
 
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
+// 	resp, err := client.Do(req)
+// 	if err != nil {
+// 		return err
+// 	}
+// 	defer resp.Body.Close()
 
-	log.Info("Got the status: ",resp.StatusCode)
+// 	log.Info("Got the status: ",resp.StatusCode)
 
-	return nil
-}
+// 	return nil
+// }
 func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 
 	err := sentry.Init(sentry.ClientOptions{
