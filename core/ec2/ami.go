@@ -4,6 +4,8 @@ import (
 	"dspmspawner/pkg/common"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
@@ -23,6 +25,28 @@ type AmiInfo struct {
 	AWSRegion          string
 }
 
+func sendGetRequest(url string, params url.Values, headers map[string]string) error {
+	url += "?" + params.Encode()
+	client := &http.Client{}
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return err
+	}
+
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	log.Info("Got the status: ",resp.StatusCode)
+
+	return nil
+}
 func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 
 	err := sentry.Init(sentry.ClientOptions{
@@ -111,55 +135,69 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	postData := make(map[string]string)
 	
 	// Save this data to the database
-	var postInfo common.PostInfo
-	postInfo.Url = common.AMI_SETTER_API
-	postInfo.Headers = make(map[string]string)
-	postInfo.Headers["request-secret"] = ec2Metadata.RequestSecret
-	postData["instanceScanInfoId"] = ec2Metadata.InstanceScanInfoId
-	postData["amiId"] = *amiId
-	postData["dspmScannerInstanceId"] = newInstanceMetadata.InstanceId
-	postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
-	postInfo.RequestBody,_ = json.Marshal(postData)
+	// var postInfo common.PostInfo
+	// postInfo.Url = common.AMI_SETTER_API
+	// postInfo.Headers = make(map[string]string)
+	// postInfo.Headers["request-secret"] = ec2Metadata.RequestSecret
+	// postData["instanceScanInfoId"] = ec2Metadata.InstanceScanInfoId
+	// postData["amiId"] = *amiId
+	// postData["dspmScannerInstanceId"] = newInstanceMetadata.InstanceId
+	// postData["dspmScannerInstanceName"] = newInstanceMetadata.InstanceName
+	// postInfo.RequestBody,_ = json.Marshal(postData)
 
-	log.Info("AMI_SETTER_API: ",postInfo.Url)
+	// log.Info("AMI_SETTER_API: ",postInfo.Url)
 	
 	logData,_ := json.Marshal(postData)
 	sentry.CaptureMessage(string(logData))
 	log.Info(string(logData))
 
 	amiSetterUrl := "https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails"
+	headers := map[string]string{
+		"request-secret": ec2Metadata.RequestSecret,
+	}
+	params := url.Values{}
+	params.Set("instanceScanInfoId", amiInfo.InstanceScanInfoId)
+	params.Set("dspmScannerInstanceId",amiInfo.InstanceId)
+	params.Set("dspmScannerInstanceName",newInstanceMetadata.InstanceName)
+	params.Set("amiId",*amiId)
+	if err = sendGetRequest(amiSetterUrl,params,headers); err != nil{
+		sentry.CaptureException(fmt.Errorf("error in sending request: %s",err))
+	}
+	// cmd := fmt.Sprintf(`curl -H "request-secret: %s" %s?instanceScanInfoId=%s&amiId=%s&dspmScannerInstanceId=%s&dspmScannerInstanceName=%s`,ec2Metadata.RequestSecret,amiSetterUrl,amiInfo.InstanceScanInfoId,ec2Metadata.AmiID,newInstanceMetadata.InstanceId,newInstanceMetadata.InstanceName)
+	// log.Info(cmd)
+	
 	sentry.CaptureMessage("Sending instance metadata to backend..")
-	if err = common.CreatePostForSavingCleanupData(
-		amiSetterUrl,
-		*amiId,
-		newInstanceMetadata.InstanceId,
-		newInstanceMetadata.InstanceName,
-		ec2Metadata.InstanceScanInfoId,
-		ec2Metadata.RequestSecret,
-	);err != nil {
-		message := fmt.Errorf("failed to create post request: %s", err)
-		sentry.CaptureException(message)
-		log.Error(message)
-		if err1 := amiInfo.CleanupAmi(*amiId); err1 != nil {
-			message = fmt.Errorf("failed to cleanup AMI: %s", err1)
-			log.Error(message)
-			sentry.CaptureException(message)
-			return nil, message
-		}
-		if err2 := CleanupInstance(
-			region,
-			ec2Metadata.AccessKeyId,
-			ec2Metadata.SecretAccessKey,
-			ec2Metadata.SessionToken,
-			newInstanceMetadata.InstanceId,
-		); err2 != nil {
-			message = fmt.Errorf("failed to cleanup EC2 instance:%s %s", newInstanceMetadata.InstanceId, err2)
-			log.Error(message)
-			sentry.CaptureException(message)
-			return nil, message
-		}
-		return nil, fmt.Errorf("failed to create post request: %s", err)
-	} 
+	// if err = common.CreatePostForSavingCleanupData(
+	// 	amiSetterUrl,
+	// 	*amiId,
+	// 	newInstanceMetadata.InstanceId,
+	// 	newInstanceMetadata.InstanceName,
+	// 	ec2Metadata.InstanceScanInfoId,
+	// 	ec2Metadata.RequestSecret,
+	// );err != nil {
+	// 	message := fmt.Errorf("failed to create post request: %s", err)
+	// 	sentry.CaptureException(message)
+	// 	log.Error(message)
+	// 	if err1 := amiInfo.CleanupAmi(*amiId); err1 != nil {
+	// 		message = fmt.Errorf("failed to cleanup AMI: %s", err1)
+	// 		log.Error(message)
+	// 		sentry.CaptureException(message)
+	// 		return nil, message
+	// 	}
+	// 	if err2 := CleanupInstance(
+	// 		region,
+	// 		ec2Metadata.AccessKeyId,
+	// 		ec2Metadata.SecretAccessKey,
+	// 		ec2Metadata.SessionToken,
+	// 		newInstanceMetadata.InstanceId,
+	// 	); err2 != nil {
+	// 		message = fmt.Errorf("failed to cleanup EC2 instance:%s %s", newInstanceMetadata.InstanceId, err2)
+	// 		log.Error(message)
+	// 		sentry.CaptureException(message)
+	// 		return nil, message
+	// 	}
+	// 	return nil, fmt.Errorf("failed to create post request: %s", err)
+	// } 
 	return amiId, nil
 }
 
