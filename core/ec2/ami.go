@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
@@ -15,6 +16,13 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+type TerminationMetadata struct{
+	AwsRegion string `json:"aws_region"`
+	InstanceScanInfoId string `json:"instance_scan_info_id"`
+	RequestSecret string `json:"request_secret"`
+	InstanceName string `json:"instance_name"`
+	DspmScannerInstanceId string `json:"dspm_scanner_instance_id"`
+}
 type AmiInfo struct {
 	InstanceId         string
 	AccessKeyId        string
@@ -132,7 +140,24 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 
 	sentry.CaptureMessage("EC2 launch complete, saving metadata to db")
 
-	postData := make(map[string]string)
+	var terminationMetadata TerminationMetadata
+	
+	terminationMetadata.AwsRegion = amiInfo.AWSRegion
+	terminationMetadata.DspmScannerInstanceId = newInstanceMetadata.InstanceId
+	terminationMetadata.InstanceScanInfoId = ec2Metadata.InstanceScanInfoId
+	terminationMetadata.InstanceName = newInstanceMetadata.InstanceName
+	terminationMetadata.RequestSecret = ec2Metadata.RequestSecret
+
+	data,err := json.Marshal(terminationMetadata)
+	if err != nil{
+		log.Error(err)
+	}
+	filePath := fmt.Sprintf("/tmp/%s.json",terminationMetadata.InstanceName)
+	if err = os.WriteFile(filePath,data,0644) ; err != nil{
+		log.Error(err)
+	}
+	sentry.CaptureMessage(fmt.Sprintf("Saved the instance metadata at %s",filePath))
+	// postData := make(map[string]string)
 	
 	// Save this data to the database
 	// var postInfo common.PostInfo
@@ -147,26 +172,25 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 
 	// log.Info("AMI_SETTER_API: ",postInfo.Url)
 	
-	logData,_ := json.Marshal(postData)
-	sentry.CaptureMessage(string(logData))
-	log.Info(string(logData))
+	// logData,_ := json.Marshal(postData)
+	// sentry.CaptureMessage(string(logData))
+	// log.Info(string(logData))
 
-	amiSetterUrl := "https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails"
-	headers := map[string]string{
-		"request-secret": ec2Metadata.RequestSecret,
-	}
-	params := url.Values{}
-	params.Set("instanceScanInfoId", amiInfo.InstanceScanInfoId)
-	params.Set("dspmScannerInstanceId",amiInfo.InstanceId)
-	params.Set("dspmScannerInstanceName",newInstanceMetadata.InstanceName)
-	params.Set("amiId",*amiId)
-	if err = sendGetRequest(amiSetterUrl,params,headers); err != nil{
-		sentry.CaptureException(fmt.Errorf("error in sending request: %s",err))
-	}
+	// amiSetterUrl := "https://acs-backend-dev.clouddefenseai.com/awsDspmScanInfo/setAmiIdAndInstanceDetails"
+	// headers := map[string]string{
+	// 	"request-secret": ec2Metadata.RequestSecret,
+	// }
+	// params := url.Values{}
+	// params.Set("instanceScanInfoId", amiInfo.InstanceScanInfoId)
+	// params.Set("dspmScannerInstanceId",amiInfo.InstanceId)
+	// params.Set("dspmScannerInstanceName",newInstanceMetadata.InstanceName)
+	// params.Set("amiId",*amiId)
+	// if err = sendGetRequest(amiSetterUrl,params,headers); err != nil{
+	// 	sentry.CaptureException(fmt.Errorf("error in sending request: %s",err))
+	// }
 	// cmd := fmt.Sprintf(`curl -H "request-secret: %s" %s?instanceScanInfoId=%s&amiId=%s&dspmScannerInstanceId=%s&dspmScannerInstanceName=%s`,ec2Metadata.RequestSecret,amiSetterUrl,amiInfo.InstanceScanInfoId,ec2Metadata.AmiID,newInstanceMetadata.InstanceId,newInstanceMetadata.InstanceName)
 	// log.Info(cmd)
 	
-	sentry.CaptureMessage("Sending instance metadata to backend..")
 	// if err = common.CreatePostForSavingCleanupData(
 	// 	amiSetterUrl,
 	// 	*amiId,
@@ -224,3 +248,7 @@ func (amiInfo *AmiInfo) DeleteAmi(imageId string) error {
 	log.Info("Successfully deleted the AMI")
 	return nil
 }
+
+// dbscanner instanceName -> API call backend -> spawner -> terminateAPI
+// dbscanner -> backend -> spawner(instanceName) -> start cleanup
+// name1.json , name2.json, name3.json

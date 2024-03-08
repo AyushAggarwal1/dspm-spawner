@@ -50,7 +50,8 @@ func HandlePostForAwsLinux(router fiber.Router){
 
 	router.Post("/start_cleanup",func(c* fiber.Ctx)error{
 		// response := StartCleanupTask(c.Body())
-		response := CustomInstanceCleanup(c.Body())
+		// response := CustomInstanceCleanup(c.Body())
+		response := CleanupInstanceUsingSavedFile(c.Body())
 		return c.Status(response.StatusCode).SendString(response.Message)
 	})
 

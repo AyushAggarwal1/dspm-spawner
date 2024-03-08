@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 
 	"github.com/getsentry/sentry-go"
 	"github.com/go-playground/validator/v10"
@@ -212,6 +213,56 @@ type AwsAuthParams struct{
 	InstanceScanInfoId string `json:"instanceScanInfoId" validate:"required"`
 }
 
+type CleanupUsingFileData struct{
+	InstanceName string `json:"instanceName" validate:"required"`
+	AwsAccessKeyId string `json:"awsAccessKeyId" validate:"required"`
+	AwsSecretAccessKey string `json:"awsSecretAccessKey" validate:"required"`
+	AwsSessionToken string `json:"awsSessionToken" validate:"required"`
+}
+
+func CleanupInstanceUsingSavedFile(data[] byte)HttpResponse{
+	var response HttpResponse
+	var cleanupData CleanupUsingFileData
+	var terminationMetadata ec2.TerminationMetadata
+	if err := json.Unmarshal(data,&cleanupData);err != nil{
+		response.StatusCode = http.StatusBadRequest
+		response.Message = err.Error()
+		return response
+	}
+	validate := validator.New()
+	if err := validate.Struct(cleanupData); err != nil{
+		response.StatusCode = http.StatusBadRequest
+		response.Message = err.Error()
+		return response
+	}
+	instanceName := cleanupData.InstanceName
+	filePath := fmt.Sprintf("/tmp/%s.json",instanceName)
+	fileData,err := os.ReadFile(filePath)
+	if err != nil{
+		response.StatusCode = http.StatusInternalServerError
+		response.Message = err.Error()
+		return response
+	}
+	if err = json.Unmarshal(fileData,&terminationMetadata); err!=nil{
+		response.StatusCode = http.StatusInternalServerError
+		response.Message = err.Error()
+		return response
+	}
+	if err = ec2.CleanupInstance(
+		terminationMetadata.AwsRegion,
+		cleanupData.AwsAccessKeyId,
+		cleanupData.AwsSecretAccessKey,
+		cleanupData.AwsSessionToken,
+		terminationMetadata.DspmScannerInstanceId,
+	); err != nil{
+		response.StatusCode = http.StatusInternalServerError
+		response.Message = err.Error()
+		return response
+	}
+	response.StatusCode = http.StatusOK
+	response.Message = "OK"
+	return response
+}
 func CustomInstanceCleanup(data []byte)HttpResponse{
 	var awsAuthParams AwsAuthParams
 	var response HttpResponse
@@ -267,3 +318,5 @@ func CustomInstanceCleanup(data []byte)HttpResponse{
 	response.StatusCode = http.StatusOK
 	return response
 }
+
+// dbscanner(instanceName) -> backend (accessKeyId,secretKey,sessionToken,instanceName) -> spawner cleanup
