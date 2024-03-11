@@ -214,16 +214,27 @@ type AwsAuthParams struct{
 }
 
 type CleanupUsingFileData struct{
-	InstanceName string `json:"instanceName" validate:"required"`
+	InstanceName string `json:"dspmScannerInstanceName" validate:"required"`
 	AwsAccessKeyId string `json:"awsAccessKeyId" validate:"required"`
 	AwsSecretAccessKey string `json:"awsSecretAccessKey" validate:"required"`
 	AwsSessionToken string `json:"awsSessionToken" validate:"required"`
+	AwsRegion string `json:"awsRegion" validate:"required"`
+	InstanceScanInfoId string `json:"instanceScanInfoid" validate:"required"`
 }
 
 func CleanupInstanceUsingSavedFile(data[] byte)HttpResponse{
+	log.Info("Calling cleanup routine")
 	var response HttpResponse
 	var cleanupData CleanupUsingFileData
 	var terminationMetadata ec2.TerminationMetadata
+	if err := sentry.Init(sentry.ClientOptions{
+		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
+		TracesSampleRate: 1.0,
+	}); err != nil {
+		response.StatusCode = http.StatusInternalServerError
+		response.Message = err.Error()
+		return response
+	}
 	if err := json.Unmarshal(data,&cleanupData);err != nil{
 		response.StatusCode = http.StatusBadRequest
 		response.Message = err.Error()
@@ -259,6 +270,8 @@ func CleanupInstanceUsingSavedFile(data[] byte)HttpResponse{
 		response.Message = err.Error()
 		return response
 	}
+	message := fmt.Sprintf("Terminated the EC2 instance: %s",terminationMetadata.DspmScannerInstanceId)
+	sentry.CaptureMessage(message)
 	response.StatusCode = http.StatusOK
 	response.Message = "OK"
 	return response

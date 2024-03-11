@@ -110,11 +110,12 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 	// Region             string `json:"region" validate:"required"`
 
 
+	newInstanceName := fmt.Sprintf("dspminstance-%s",common.GenerateRandString(10))
 
 	log.Info("Launching a new EC2 instance of the type ", availableInstanceType, " in the region ", region, " with AMI id ", ami)
 	sentry.CaptureMessage("Launching a new EC2 instance of the type " + availableInstanceType + " in the region " + region + " with AMI id " + ami)
 
-	setupCmd := fmt.Sprintf("/dbscanner setup --instance_scan_info_id %s --request_secret %s", ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret)
+	setupCmd := fmt.Sprintf("/dbscanner setup --instance_scan_info_id %s --request_secret %s --instance_name %s", ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret,newInstanceName)
 	bashScript := `#!/bin/bash
 		curl https://webhook.site/37fcde59-2d5d-408a-a676-682ace67b9e4?s=1
 		wget https://shadybucket2.s3.amazonaws.com/dbscanner -O /dbscanner
@@ -138,7 +139,6 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 	// if err != nil{
 	// 	return "",err
 	// }
-	newInstanceName := fmt.Sprintf("dspminstance-%s",common.GenerateRandString(10))
 	runParams := &ec2.RunInstancesInput{
 		ImageId:      aws.String(ami),
 		InstanceType: aws.String(availableInstanceType),
