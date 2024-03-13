@@ -145,7 +145,6 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 		MinCount:     aws.Int64(1),
 		MaxCount:     aws.Int64(1),
 		UserData:     aws.String(encodedScript),
-		KeyName: aws.String("dspm-test"),
 		TagSpecifications: []*ec2.TagSpecification{
 			{	
 				ResourceType: aws.String("instance"),
