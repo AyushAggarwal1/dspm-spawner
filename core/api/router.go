@@ -52,7 +52,10 @@ func HandlePostForAwsLinux(router fiber.Router){
 		// response := StartCleanupTask(c.Body())
 		// response := CustomInstanceCleanup(c.Body())
 		response := CleanupInstanceUsingSavedFile(c.Body())
-		return c.Status(response.StatusCode).SendString(response.Message)
+		var data ReturnData
+		data.Status = response.Message
+		buffer,_ := json.Marshal(data)
+		return c.Status(response.StatusCode).SendString(string(buffer))
 	})
 
 }
