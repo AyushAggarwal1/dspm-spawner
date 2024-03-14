@@ -179,8 +179,10 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
 	return &newInstanceMetadata, nil
 }
 
-func TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instanceId string) error {
-	log.Info("Terminating the EC2 instance ",instanceId," in region ",region)
+func CleanupInstanceAndResources(region,accessKeyId,secretAccessKey,sessionToken,instanceId string) error {
+	var volumeIds []string
+	var snapshotIds []string
+
 	sess, err := session.NewSession(&aws.Config{
 		Region: aws.String(region),
 		Credentials: credentials.NewStaticCredentials(
@@ -194,16 +196,76 @@ func TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instan
 		return err
 	}
 	svc := ec2.New(sess)
-	_, err = svc.TerminateInstances(&ec2.TerminateInstancesInput{
-		InstanceIds: []*string{
+	describeVolumesInput := &ec2.DescribeVolumesInput{
+		Filters: []*ec2.Filter{
+			{
+				Name: aws.String("attachment.instance-id"),
+				Values: []*string{
+					aws.String(instanceId),
+				},
+			},
+		},
+	}
+	result,err := svc.DescribeVolumes(describeVolumesInput)
+	if err != nil{
+		return err
+	}
+	for _,volume := range result.Volumes{
+		volumeIds = append(volumeIds,*volume.VolumeId)
+		snapshotIds = append(snapshotIds,*volume.SnapshotId)
+	}
+	log.Info("Terminating the EC2 instance-",instanceId)
+	_,err = svc.TerminateInstances(&ec2.TerminateInstancesInput{
+		InstanceIds:[]*string{
 			aws.String(instanceId),
 		},
 	})
-	if err != nil {
-		sentry.CaptureException(fmt.Errorf("error terminating EC2 instance: %s", err))
+	if err != nil{
 		return err
 	}
-	sentry.CaptureMessage(fmt.Sprintf("Terminated the EC2 instance: %s",instanceId))
-	log.Info("Terminated the newly created EC2 instance")
+	log.Info("Waiting for the instance to terminate")
+	err = svc.WaitUntilInstanceTerminated(&ec2.DescribeInstancesInput{
+		InstanceIds: []*string{
+			aws.String(instanceId),
+		},	
+	})
+	if err != nil{
+		return err
+	}
+	log.Info("Terminated the EC2 instance")
+
+	for _,volumeId := range volumeIds{
+		log.Info("Starting deletion for the volume ",volumeId)
+		deleteVolInput := &ec2.DeleteVolumeInput{
+			VolumeId:aws.String(volumeId),
+		}
+		_,err = svc.DeleteVolume(deleteVolInput)
+		if err != nil{
+			log.Info("Failed to delete the volume ",volumeId," ",err)
+		}
+		err = svc.WaitUntilVolumeDeleted(&ec2.DescribeVolumesInput{
+			VolumeIds: []*string{
+				aws.String(volumeId),
+			},
+		})
+		if err != nil{
+			log.Info("Failed to wait until deletion of volume")
+			log.Info(err)
+		}
+		log.Info("Deleted the volume ",volumeId)
+	}
+
+	// Snapshots have already been deleted when deleting the AMI
+	// for _,snapshotId := range snapshotIds{
+	// 	deleteSnapInput := &ec2.DeleteSnapshotInput{
+	// 		SnapshotId: aws.String(snapshotId),
+	// 	}
+	// 	_,err = svc.DeleteSnapshot(deleteSnapInput)
+	// 	if err != nil{
+	// 		log.Error("Failed to delete snapshot with the ID ",snapshotId)
+	// 		log.Error(err)
+	// 	}
+	// 	log.Info("Deleted the snapshot ",snapshotId)
+	// }
 	return nil
 }

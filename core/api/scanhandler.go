@@ -111,7 +111,7 @@ func StartCleanupTask(data []byte) HttpResponse {
 		httpResponse.StatusCode = http.StatusInternalServerError
 		return httpResponse
 	}
-	if err = ec2.CleanupEbsVolumes(
+	if err = ec2.CleanupEbsVolumesAndSnapshots(
 		cleanupData.AwsRegion,
 		cleanupData.AwsAccessKey,
 		cleanupData.AwsSecretKey,

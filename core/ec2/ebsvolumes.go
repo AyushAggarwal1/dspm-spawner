@@ -7,9 +7,10 @@ import (
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/ec2"
+	log "github.com/sirupsen/logrus"
 )
 
-func DeleteEbsVolumes(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
+func DeleteEbsVolumesAndSnapshots(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
 	sess,err := session.NewSession(&aws.Config{
 		Region:aws.String(region),
 		Credentials:credentials.NewStaticCredentials(
@@ -42,10 +43,21 @@ func DeleteEbsVolumes(region,accessKeyId,secretAccessKey,sessionToken,instanceId
 		deleteInput := &ec2.DeleteVolumeInput{
 			VolumeId:volumeId,
 		}
+		snapshotId := volume.SnapshotId		
+		log.Info(fmt.Sprintf("Deleting volume with the ID: %s",*volumeId))
 		_,err := svc.DeleteVolume(deleteInput)
 		if err != nil{
 			return fmt.Errorf("error in deleting volume: %s",err)
 		}
+		log.Info("Deleting snapshot with the id: ",*snapshotId)
+		deleteSnapshotInput := &ec2.DeleteSnapshotInput{
+			SnapshotId: snapshotId,
+		}
+		_,err = svc.DeleteSnapshot(deleteSnapshotInput)
+		if err != nil{
+			return fmt.Errorf("error in deleting snapshot: %s",err)
+		}
+		log.Info("Deleted snapshot and volumes")
 	}
 	return nil
 }

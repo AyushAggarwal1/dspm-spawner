@@ -11,9 +11,9 @@ func (amiInfo* AmiInfo)CleanupAmi(imageId string)error{
 }
 
 func CleanupInstance(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
-	return TerminateEC2Instance(region,accessKeyId,secretAccessKey,sessionToken,instanceId)
+	return CleanupInstanceAndResources(region,accessKeyId,secretAccessKey,sessionToken,instanceId)
 }
 
-func CleanupEbsVolumes(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
-	return DeleteEbsVolumes(region,accessKeyId,secretAccessKey,sessionToken,instanceId)
+func CleanupEbsVolumesAndSnapshots(region,accessKeyId,secretAccessKey,sessionToken,instanceId string)error{
+	return DeleteEbsVolumesAndSnapshots(region,accessKeyId,secretAccessKey,sessionToken,instanceId)
 }
