@@ -130,6 +130,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata,hostAddress string) (*NewInstanc
 		export DBSCANNER_CONFIGDIR=/config
 	`
 	bashScript += setupCmd
+	bashScript += fmt.Sprintf("export CD_HOST=%s",hostAddress)
 	bashScript += `
 	/dbscanner scanall
 	`
