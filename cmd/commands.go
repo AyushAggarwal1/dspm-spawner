@@ -1,10 +1,6 @@
 package main
 
 func init() {
-	launchInstance.Flags().StringP("user", "u", "", "Specify a user present in ~/.aws/credentials")
-	launchInstance.Flags().StringP("credspath", "", "", "Path to the file storing the credentials")
-	launchInstance.Flags().StringP("ami-id", "", "", "AMI ID for launching the instance")
-	launchInstance.Flags().StringP("aws_region", "", "", "AWS region to launch the instance")
 
 	createAmi.Flags().StringP("instance_id", "", "", "ID of the EC2 instance")
 	createAmi.Flags().StringP("request_secret", "", "", "Internal request secret for clouddefense backend")
@@ -20,7 +16,6 @@ func init() {
 	createSnapshot.Flags().StringP("aws_region", "", "", "AWS region to launch the instance")
 
 	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	rootCmd.AddCommand(launchInstance)
 	rootCmd.AddCommand(createAmi)
 	rootCmd.AddCommand(createSnapshot)
 

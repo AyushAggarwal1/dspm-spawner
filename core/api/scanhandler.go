@@ -26,6 +26,7 @@ type ScanParams struct {
 	AwsSecretAccessKey string `json:"awsSecretKey" validate:"required"`
 	AwsSessionToken    string `json:"awsSecretSessionToken" validate:"required"`
 	AwsRegion          string `json:"awsRegion" validate:"required"`
+	HostAddress 	   string `json:"hostAddress" validate:"required"`
 }
 
 type CleanupParams struct {
@@ -176,7 +177,7 @@ func StartScan(data []byte) HttpResponse {
 	amiInfo.InstanceId = scanParams.InstanceId
 
 	sentry.CaptureMessage("Creating AMI..")
-	amiId, err := amiInfo.CreateAmiAndStartScan()
+	amiId, err := amiInfo.CreateAmiAndStartScan(scanParams.HostAddress)
 	if err != nil {
 		message := fmt.Errorf("error in CreateAmi: %s", err)
 		sentry.CaptureException(message)

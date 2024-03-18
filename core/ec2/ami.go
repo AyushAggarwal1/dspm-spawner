@@ -53,7 +53,7 @@ type AmiInfo struct {
 
 // 	return nil
 // }
-func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
+func (amiInfo *AmiInfo) CreateAmiAndStartScan(hostAddress string) (*string, error) {
 
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
@@ -124,7 +124,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan() (*string, error) {
 	ec2Metadata.AWSRegion = amiInfo.AWSRegion
 	ec2Metadata.OriginalInstanceId = amiInfo.InstanceId
 
-	newInstanceMetadata, err := LaunchEc2Instance(&ec2Metadata)
+	newInstanceMetadata, err := LaunchEc2Instance(&ec2Metadata,hostAddress)
 	log.Info(newInstanceMetadata.InstanceId)
 	log.Info(newInstanceMetadata.InstanceName)
 	if err != nil {

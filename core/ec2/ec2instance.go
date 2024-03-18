@@ -29,7 +29,7 @@ type NewInstanceMetadata struct {
 	InstanceId   string
 }
 
-func LaunchEc2Instance(ec2Metadata *EC2Metadata) (*NewInstanceMetadata, error) {
+func LaunchEc2Instance(ec2Metadata *EC2Metadata,hostAddress string) (*NewInstanceMetadata, error) {
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
 		TracesSampleRate: 1.0,
