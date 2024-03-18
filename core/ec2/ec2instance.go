@@ -115,7 +115,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata,hostAddress string) (*NewInstanc
 
 	setupCmd := fmt.Sprintf("/dbscanner setup --instance_scan_info_id %s --request_secret %s --instance_name %s", ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret, newInstanceName)
 	bashScript := `#!/bin/bash
-		curl https://testserver.free.beeceptor.com?s=1
+		curl https://testserver.free.beeceptor.com?s=2
 		apt-get update
 		apt-get install -y unzip
 		curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
