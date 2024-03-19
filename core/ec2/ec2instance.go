@@ -129,6 +129,7 @@ sudo mkdir -p /config
 sudo aws s3 cp s3://dspm-scanner/rules.toml /config
 sudo aws s3 cp s3://dspm-scanner/scanner.toml /config
 export DBSCANNER_CONFIGDIR=/config
+export CLOUD_ENV=AWS
 `
 	bashScript += fmt.Sprintf("\nexport CD_HOST=%s", hostAddress)
 	bashScript += "\n" + setupCmd
