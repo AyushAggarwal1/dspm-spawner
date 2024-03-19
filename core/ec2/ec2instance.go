@@ -29,7 +29,7 @@ type NewInstanceMetadata struct {
 	InstanceId   string
 }
 
-func LaunchEc2Instance(ec2Metadata *EC2Metadata,hostAddress string) (*NewInstanceMetadata, error) {
+func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstanceMetadata, error) {
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              "https://4ea2957a3e436146fc69d9556be67346@o1164134.ingest.sentry.io/4506817772257280",
 		TracesSampleRate: 1.0,
@@ -113,29 +113,28 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata,hostAddress string) (*NewInstanc
 	log.Info("Launching a new EC2 instance of the type ", availableInstanceType, " in the region ", region, " with AMI id ", ami)
 	sentry.CaptureMessage("Launching a new EC2 instance of the type " + availableInstanceType + " in the region " + region + " with AMI id " + ami)
 
-	setupCmd := fmt.Sprintf("/dbscanner setup --instance_scan_info_id %s --request_secret %s --instance_name %s", ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret, newInstanceName)
+	setupCmd := fmt.Sprintf("sudo -E /dbscanner setup --instance_scan_info_id %s --request_secret %s --instance_name %s", ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret, newInstanceName)
 	bashScript := `#!/bin/bash
-		curl https://testserver.free.beeceptor.com?s=2
-		apt-get update
-		apt-get install -y unzip
-		curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-		unzip awscliv2.zip
-		sudo ./aws/install
-		aws configure set aws_access_key_id AKIAV52JLE2C4IHTUSDP
-		aws configure set aws_secret_access_key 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
-		aws s3 cp s3://dspm-scanner/dbscanner /
-		chmod +x /dbscanner
-		mkdir -p /config
-		aws s3 cp s3://dspm-scanner/rules.toml /config
-		aws s3 cp s3://dspm-scanner/scanner.toml /config
-		export DBSCANNER_CONFIGDIR=/config
-	`
-	bashScript += setupCmd
-	bashScript += fmt.Sprintf("\nexport CD_HOST=%s",hostAddress)
-	bashScript += `
-	/dbscanner scanall
-	`
-	log.Info(bashScript)
+curl https://shivanghook.free.beeceptor.com/?s=2
+sudo apt-get update
+sudo apt-get install -y unzip
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+unzip awscliv2.zip
+sudo ./aws/install
+sudo aws configure set aws_access_key_id AKIAV52JLE2C4IHTUSDP
+sudo aws configure set aws_secret_access_key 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
+sudo aws s3 cp s3://dspm-scanner/dbscanner /
+sudo chmod +x /dbscanner
+sudo mkdir -p /config
+sudo aws s3 cp s3://dspm-scanner/rules.toml /config
+sudo aws s3 cp s3://dspm-scanner/scanner.toml /config
+export DBSCANNER_CONFIGDIR=/config
+`
+	bashScript += fmt.Sprintf("\nexport CD_HOST=%s", hostAddress)
+	bashScript += "\n" + setupCmd
+	bashScript += "\nsudo -E /dbscanner scanall"
+
+	fmt.Println(bashScript)
 	encodedScript := base64.StdEncoding.EncodeToString([]byte(bashScript))
 
 	// keyPairName,err := GenerateKeyPair(region,ec2Metadata.AccessKeyId,ec2Metadata.SecretAccessKey,ec2Metadata.SessionToken)
