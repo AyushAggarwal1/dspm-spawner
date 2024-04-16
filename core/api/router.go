@@ -48,6 +48,15 @@ func HandlePostForAwsLinux(router fiber.Router){
 		return c.Status(response.StatusCode).SendString(string(buffer))
 	})	
 
+	router.Post("/run_test_dspm_scan",func(c* fiber.Ctx)error{
+		log.Info(string(c.Body()))
+		response := StartTestScan(c.Body())
+		var data ReturnData
+		data.Status = response.Message
+		buffer,_ := json.Marshal(data)
+		return c.Status(response.StatusCode).SendString(string(buffer))
+	})
+
 	router.Post("/start_cleanup",func(c* fiber.Ctx)error{
 		// response := StartCleanupTask(c.Body())
 		// response := CustomInstanceCleanup(c.Body())
