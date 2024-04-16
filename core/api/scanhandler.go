@@ -142,6 +142,41 @@ func StartCleanupTask(data []byte) HttpResponse {
 	}
 }
 
+func StartTestScan(data []byte)HttpResponse{
+	var scanParams ScanParams
+	var httpResponse HttpResponse
+	err := json.Unmarshal(data, &scanParams)
+	if err != nil {
+		httpResponse.StatusCode = http.StatusBadRequest
+		httpResponse.Message = err.Error()
+		return httpResponse
+	}
+	validate := validator.New()
+	if err = validate.Struct(scanParams); err != nil {
+		httpResponse.StatusCode = http.StatusBadRequest
+		httpResponse.Message = err.Error()
+		return httpResponse
+	}
+	var ec2Metadata ec2.EC2Metadata
+	ec2Metadata.AWSRegion = scanParams.AwsRegion
+	ec2Metadata.AccessKeyId = scanParams.AwsAccessKeyId
+	ec2Metadata.SecretAccessKey = scanParams.AwsSecretAccessKey
+	ec2Metadata.SessionToken = scanParams.AwsSessionToken
+	ec2Metadata.InstanceScanInfoId = scanParams.InstanceScanInfoId
+	ec2Metadata.RequestSecret = scanParams.RequestSecret
+	ec2Metadata.OriginalInstanceId = scanParams.InstanceId
+	ec2Metadata.AmiID = "ami-02af5e99965bff625"
+	_,err = ec2.LaunchEc2Instance(&ec2Metadata,scanParams.HostAddress)
+	// ec2.SetupDbscannerInEc2Instance(&ec2Metadata,"i-09db4ce332ef96378")
+	if err != nil{
+		httpResponse.StatusCode = http.StatusInternalServerError
+		httpResponse.Message = err.Error()
+		return httpResponse
+	}
+	httpResponse.StatusCode = http.StatusOK
+	httpResponse.Message = "OK"
+	return httpResponse
+}
 func StartScan(data []byte) HttpResponse {
 	var scanParams ScanParams
 	var httpResponse HttpResponse
@@ -196,7 +231,7 @@ func StartScan(data []byte) HttpResponse {
 			sentry.CaptureException(message)
 			return httpResponse
 		} else {
-			sentry.CaptureMessage(fmt.Sprintf("Successfutlly deleted AMI-%s", *amiId))
+			sentry.CaptureMessage(fmt.Sprintf("Successfully deleted AMI-%s", *amiId))
 		}
 	}
 	return HttpResponse{

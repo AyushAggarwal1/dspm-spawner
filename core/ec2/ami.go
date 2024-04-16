@@ -2,9 +2,9 @@ package ec2
 
 import (
 	"dspmspawner/pkg/common"
-	"encoding/json"
+	// "encoding/json"
 	"fmt"
-	"os"
+	// "os"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
@@ -124,9 +124,12 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan(hostAddress string) (*string, erro
 	ec2Metadata.AWSRegion = amiInfo.AWSRegion
 	ec2Metadata.OriginalInstanceId = amiInfo.InstanceId
 
-	newInstanceMetadata, err := LaunchEc2Instance(&ec2Metadata,hostAddress)
-	log.Info(newInstanceMetadata.InstanceId)
-	log.Info(newInstanceMetadata.InstanceName)
+	_, err = LaunchEc2Instance(&ec2Metadata,hostAddress)
+	if err != nil{
+		log.Error(err)
+		return nil,err
+	}
+
 	if err != nil {
 		sentry.CaptureMessage(fmt.Sprintf("Cleaning up AMI-%s", *amiId))
 		err1 := amiInfo.CleanupAmi(*amiId)
@@ -136,25 +139,25 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan(hostAddress string) (*string, erro
 		return nil, fmt.Errorf("error launching new EC2 instance: %s", err)
 	}
 
-	sentry.CaptureMessage("EC2 launch complete, saving metadata to db")
+	// sentry.CaptureMessage("EC2 launch complete, saving metadata to db")
 
-	var terminationMetadata TerminationMetadata
+	// var terminationMetadata TerminationMetadata
 	
-	terminationMetadata.AwsRegion = amiInfo.AWSRegion
-	terminationMetadata.DspmScannerInstanceId = newInstanceMetadata.InstanceId
-	terminationMetadata.InstanceScanInfoId = ec2Metadata.InstanceScanInfoId
-	terminationMetadata.InstanceName = newInstanceMetadata.InstanceName
-	terminationMetadata.RequestSecret = ec2Metadata.RequestSecret
+	// terminationMetadata.AwsRegion = amiInfo.AWSRegion
+	// terminationMetadata.DspmScannerInstanceId = newInstanceMetadata.InstanceId
+	// terminationMetadata.InstanceScanInfoId = ec2Metadata.InstanceScanInfoId
+	// terminationMetadata.InstanceName = newInstanceMetadata.InstanceName
+	// terminationMetadata.RequestSecret = ec2Metadata.RequestSecret
 
-	data,err := json.Marshal(terminationMetadata)
-	if err != nil{
-		log.Error(err)
-	}
-	filePath := fmt.Sprintf("/tmp/%s.json",terminationMetadata.InstanceName)
-	if err = os.WriteFile(filePath,data,0644) ; err != nil{
-		log.Error(err)
-	}
-	sentry.CaptureMessage(fmt.Sprintf("Saved the instance metadata at %s",filePath))
+	// data,err := json.Marshal(terminationMetadata)
+	// if err != nil{
+	// 	log.Error(err)
+	// }
+	// filePath := fmt.Sprintf("/tmp/%s.json",terminationMetadata.InstanceName)
+	// if err = os.WriteFile(filePath,data,0644) ; err != nil{
+	// 	log.Error(err)
+	// }
+	// sentry.CaptureMessage(fmt.Sprintf("Saved the instance metadata at %s",filePath))
 	return amiId, nil
 }
 
@@ -211,3 +214,4 @@ func (amiInfo *AmiInfo) DeleteAmi(imageId string) error {
 // dbscanner instanceName -> API call backend -> spawner -> terminateAPI
 // dbscanner -> backend -> spawner(instanceName) -> start cleanup
 // name1.json , name2.json, name3.json
+
