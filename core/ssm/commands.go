@@ -3,6 +3,9 @@ package dspmssm
 import (
 	dspmiam "dspmspawner/core/iam"
 	"fmt"
+	"time"
+
+	log "github.com/sirupsen/logrus"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/service/ssm"
@@ -40,7 +43,17 @@ func (s *SsmMetadata) RunBashCommandsInEc2Instance(commands []*string) error {
 		InstanceId: result.Command.InstanceIds[0],
 	})
 	if err != nil{
+		time.Sleep(time.Second*10)
+		log.Error(err)
+	}
+	res,err := svc.GetCommandInvocation(&ssm.GetCommandInvocationInput{
+		CommandId: result.Command.CommandId,
+		InstanceId: result.Command.InstanceIds[0],
+	})
+	if err != nil{
 		return err
 	}
+	log.Info(*res.StatusDetails)
+	
 	return nil
 }
