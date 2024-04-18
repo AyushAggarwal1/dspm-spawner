@@ -131,6 +131,7 @@ func (amiInfo *AmiInfo) CreateAmiAndStartScan(hostAddress string) (*string, erro
 	}
 
 	if err != nil {
+		
 		sentry.CaptureMessage(fmt.Sprintf("Cleaning up AMI-%s", *amiId))
 		err1 := amiInfo.CleanupAmi(*amiId)
 		if err1 != nil {
