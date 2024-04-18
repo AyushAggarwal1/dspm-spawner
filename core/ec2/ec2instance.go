@@ -219,6 +219,8 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 	result, err := svc.RunInstances(runParams)
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error launching EC2 instance: %s", err))
+		log.Error(err)
+		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
 	log.Info("Instance is now starting..")
@@ -235,6 +237,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 		InstanceIds: []*string{instanceId},
 	})
 	if err != nil {
+		log.Error(err)
 		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
@@ -242,6 +245,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 		InstanceIds: []*string{instanceId},
 	})
 	if err != nil {
+		log.Error(err)
 		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
