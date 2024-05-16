@@ -1,0 +1,133 @@
+name: Docker Image CI QA
+
+on:
+  push:
+    branches: [ "qa" ]
+
+env:
+  REPO_USER: CloudDefenseAI
+  REPO_NAME: DSPM_Spawner
+  # image build context directory
+  CONTEXT: .
+  # push image to docker hub
+  IMAGE_REGISTRY_NAME: cdefense
+  IMAGE_REPO_NAME: dspm-spawner
+  # update pod on kubernetes cluster with argocd
+  APP_NAME: qa.clouddefenseai.com
+  RESOURCE_NAME: dspm-spawner
+  KIND: Deployment
+  NAMESPACE: qa
+
+jobs:
+
+  pre-build:
+    runs-on: ubuntu-20.04
+    # strategy:
+    # matrix:
+    # docker_target: [ 'x86_64:linux/amd64', 'arm:linux/arm64' ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+      #     - name: scan code for secrets with TruffleHog OSS
+      #       uses: trufflesecurity/trufflehog@v3.7.3
+      #       with:
+      #         path: ./
+      #         base: ${{ github.event.repository.default_branch }}
+      #         head: HEAD
+      #         extra_args: --debug
+      - name: scan code for vulnerabilities
+        run: |
+          echo Downloading cdefense CLI
+          curl https://raw.githubusercontent.com/CloudDefenseAI/cd/master/latest/cd-latest-linux-x64.tar.gz > /tmp/cd-latest-linux-x64.tar.gz && tar -C /usr/local/bin -xzf /tmp/cd-latest-linux-x64.tar.gz && chmod +x /usr/local/bin/cdefense
+          echo running scan on $(pwd)
+          export SCAN_URL=https://dev.clouddefenseai.com
+          cdefense clidocker --api-key=${{ secrets.API_KEY }} --scan-url=https://dev.clouddefenseai.com --path=$(pwd) --project-name=${{ env.IMAGE_REPO_NAME}}
+
+          # cdefense online --api-key=${{ secrets.API_KEY }} --repository-url=https://${{ secrets.TOKEN_GITHUB }}@github.com/${{ env.REPO_USER }}/${{ env.REPO_NAME }}.git
+
+  build:
+    runs-on: ubuntu-20.04
+    # strategy:
+    # matrix:
+    # docker_target: [ 'x86_64:linux/amd64', 'arm:linux/arm64' ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+      # https://github.com/docker/setup-qemu-action
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+      # https://github.com/docker/setup-buildx-action
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v2
+      - name: Login to DockerHub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Docker Meta
+        id: meta
+        uses: docker/metadata-action@v3
+        with:
+          # list of Docker images to use as base name for tags
+          images: |
+            ${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }}
+          # generate Docker tags based on the following events/attributes
+          tags: |
+            type=schedule
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+      # https://github.com/marketplace/actions/build-and-push-docker-images
+      - name: Build and push
+        uses: docker/build-push-action@v2
+        with:
+          context: ${{ env.CONTEXT}}
+          platforms: linux/amd64
+          # build-args: |
+          #   GRAPHQL_SCHEMA_URL=${{ env.GRAPHQL_SCHEMA_URL }}
+          #   HASURA_ADMIN_SECRET=${{ secrets.HASURA_ADMIN_SECRET }}
+          push: true
+          # push: ${{ github.event_name != 'pull_request' }}
+          # tags: ${{ steps.meta.outputs.tags }}
+          tags: |
+            ${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }}:qa
+          # labels: ${{ steps.meta.outputs.labels }}
+
+  post-build:
+    needs: build
+    runs-on: ubuntu-20.04
+    # strategy:
+    # matrix:
+    # docker_target: [ 'x86_64:linux/amd64', 'arm:linux/arm64' ]
+    steps:
+      - name: send status notification to discord
+        uses: sarisia/actions-status-discord@v1
+        if: always()
+        with:
+          # username: Github Action
+          # avatar_url:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          # nodetail: true
+          title: ${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }} image build
+          # images:
+          # color:
+          # url: https://hub.docker.com/repository/docker/${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }}/tags?page=1&ordering=last_updated
+          description: |
+            Images are available on [Dockerhub](https://hub.docker.com/repository/docker/${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }}/tags?page=1&ordering=last_updated)
+      # - name: Send notification for new Image Build to Discord
+      #   run: |
+      #       curl -X POST --data '{"content": "A new ${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }}:latest image is available @ https://hub.docker.com/repository/docker/${{ env.IMAGE_REGISTRY_NAME }}/${{ env.IMAGE_REPO_NAME }}/tags?page=1&ordering=last_updated"}' --header "Content-Type:application/json" ${{ secrets.DISCORD_WEBHOOK }}
+      - name: get token
+        id: token
+        run: |
+          curl --location --request POST 'https://${{ secrets.ARGOCD_QA_HOST }}/api/v1/session' --header 'Content-Type: application/json' --header 'Accept: application/json' --data-raw '{"username":"${{ secrets.ARGOCD_QA_USERNAME }}", "password":"${{ secrets.ARGOCD_QA_PASSWORD }}"}' -o session.json
+          echo "::set-output name=id::$(cat session.json | jq -c '.token')"
+      - name: restart pod
+        id: restart
+        run: |
+          curl --location --request POST 'https:/${{ secrets.ARGOCD_QA_HOST }}/api/v1/applications/${{ env.APP_NAME}}/resource/actions?namespace=${{ env.NAMESPACE }}&resourceName=${{ env.RESOURCE_NAME }}&version=v1&group=apps&kind=${{ env.KIND }}' --header 'Content-Type: application/json' --header 'Accept: application/json' --header 'Cookie: argocd.token=${{ steps.token.outputs.id }}' --data-raw '"restart"' -o response.json
+          echo "$(cat response.json)"
