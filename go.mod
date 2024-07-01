@@ -6,7 +6,7 @@ require (
 	github.com/aws/aws-sdk-go v1.51.21
 	github.com/getsentry/sentry-go v0.27.0
 	github.com/go-playground/validator/v10 v10.18.0
-	github.com/gofiber/fiber/v2 v2.52.1
+	github.com/gofiber/fiber/v2 v2.52.5
 	github.com/sirupsen/logrus v1.9.3
 	github.com/spf13/cobra v1.8.0
 	gopkg.in/ini.v1 v1.67.0
