@@ -1,16 +1,11 @@
 package ec2
 
 import (
-	"bytes"
 	dspmiam "dspmspawner/core/iam"
 	dspmssm "dspmspawner/core/ssm"
 	"dspmspawner/pkg/common"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
-	"net/http"
-	"os"
-
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/session"
@@ -47,6 +42,8 @@ type GeneratedResourceInfo struct {
 func PreSetupForEc2Launch(accessKeyId, secretAccessKey, sessionToken, region string) (*GeneratedResourceInfo, error) {
 	var generatedResourceInfo GeneratedResourceInfo
 	var instanceProfileInfo dspmiam.InstanceProfileMetadata
+	var roleInfo dspmiam.RoleMetadata
+	var policyInfo dspmiam.PolicyMetadata
 	var credsInfo dspmiam.DefaultCredInfo
 
 	credsInfo.AccessKeyId = accessKeyId
@@ -55,6 +52,8 @@ func PreSetupForEc2Launch(accessKeyId, secretAccessKey, sessionToken, region str
 	credsInfo.Region = region
 
 	instanceProfileInfo.CredsInfo = &credsInfo
+	roleInfo.CredsInfo = &credsInfo
+	policyInfo.CredsInfo = &credsInfo
 
 	log.Info("Creating new instance profile")
 	instanceProfileName, instanceProfileArn, err := instanceProfileInfo.CreateInstanceProfile()
@@ -63,66 +62,36 @@ func PreSetupForEc2Launch(accessKeyId, secretAccessKey, sessionToken, region str
 	}
 	log.Info("Created a new instance profile: ", instanceProfileName)
 
+	log.Info("Creating a new role")
+	roleName, err := roleInfo.CreateRole()
+	if err != nil {
+		return nil, err
+	}
+	log.Info("Created the role ", roleName)
+	log.Info("Attaching required SSM policies to the role")
+	policyInfo.RoleName = roleName
+
+	policiesToAttach := []string{"arn:aws:iam::aws:policy/AmazonSSMFullAccess", "arn:aws:iam::aws:policy/service-role/AmazonEC2RoleforSSM", "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"}
+	for _, policyArn := range policiesToAttach {
+		policyInfo.PolicyArn = policyArn
+		if err = policyInfo.AttachPolicyToRole(); err != nil {
+			return nil, err
+		}
+		message := fmt.Sprintf("Attached the policy %s to the role %s", policyArn, roleName)
+		log.Info(message)
+	}
+	log.Info("Adding the role to the instance profile")
+	if err = instanceProfileInfo.AddRoleToInstanceProfile(roleName, instanceProfileName); err != nil {
+		return nil, err
+	}
+	log.Info("Added the new role to the instance profile")
 	generatedResourceInfo.InstanceProfileName = instanceProfileName
 	generatedResourceInfo.InstanceProfileArn = instanceProfileArn
+	generatedResourceInfo.RoleName = roleName
 
 	return &generatedResourceInfo, nil
 }
 
-/*
-	func PreSetupForEc2Launch(accessKeyId, secretAccessKey, sessionToken, region string) (*GeneratedResourceInfo, error) {
-		var generatedResourceInfo GeneratedResourceInfo
-		var instanceProfileInfo dspmiam.InstanceProfileMetadata
-		var roleInfo dspmiam.RoleMetadata
-		var policyInfo dspmiam.PolicyMetadata
-		var credsInfo dspmiam.DefaultCredInfo
-
-		credsInfo.AccessKeyId = accessKeyId
-		credsInfo.SecretAccessKey = secretAccessKey
-		credsInfo.SessionToken = sessionToken
-		credsInfo.Region = region
-
-		instanceProfileInfo.CredsInfo = &credsInfo
-		roleInfo.CredsInfo = &credsInfo
-		policyInfo.CredsInfo = &credsInfo
-
-		log.Info("Creating new instance profile")
-		instanceProfileName, instanceProfileArn, err := instanceProfileInfo.CreateInstanceProfile()
-		if err != nil {
-			return nil, err
-		}
-		log.Info("Created a new instance profile: ", instanceProfileName)
-
-		log.Info("Creating a new role")
-		roleName, err := roleInfo.CreateRole()
-		if err != nil {
-			return nil, err
-		}
-		log.Info("Created the role ", roleName)
-		log.Info("Attaching required SSM policies to the role")
-		policyInfo.RoleName = roleName
-
-		policiesToAttach := []string{"arn:aws:iam::aws:policy/AmazonSSMFullAccess", "arn:aws:iam::aws:policy/service-role/AmazonEC2RoleforSSM", "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"}
-		for _, policyArn := range policiesToAttach {
-			policyInfo.PolicyArn = policyArn
-			if err = policyInfo.AttachPolicyToRole(); err != nil {
-				return nil, err
-			}
-			message := fmt.Sprintf("Attached the policy %s to the role %s", policyArn, roleName)
-			log.Info(message)
-		}
-		log.Info("Adding the role to the instance profile")
-		if err = instanceProfileInfo.AddRoleToInstanceProfile(roleName, instanceProfileName); err != nil {
-			return nil, err
-		}
-		log.Info("Added the new role to the instance profile")
-		generatedResourceInfo.InstanceProfileName = instanceProfileName
-		generatedResourceInfo.InstanceProfileArn = instanceProfileArn
-		generatedResourceInfo.RoleName = roleName
-
-		return &generatedResourceInfo, nil
-	}
-*/
 func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstanceMetadata, error) {
 	var cleanupMetadata CleanupMetadata
 	var credsInfo dspmiam.DefaultCredInfo
@@ -215,7 +184,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 	resourceInfo, err := PreSetupForEc2Launch(ec2Metadata.AccessKeyId, ec2Metadata.SecretAccessKey, ec2Metadata.SessionToken, ec2Metadata.AWSRegion)
 	if err != nil {
 		log.Info(err)
-		CleanupAllResources(&cleanupMetadata, resourceInfo)
+		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
 	log.Info(resourceInfo.InstanceProfileName)
@@ -251,14 +220,14 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 	if err != nil {
 		sentry.CaptureException(fmt.Errorf("error launching EC2 instance: %s", err))
 		log.Error(err)
-		CleanupAllResources(&cleanupMetadata, resourceInfo)
+		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
 	log.Info("Instance is now starting..")
 	instanceId := result.Instances[0].InstanceId
 
 	if instanceId == nil {
-		CleanupAllResources(&cleanupMetadata, resourceInfo)
+		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		log.Info("Failed to launch the instance")
 		return nil, fmt.Errorf("failed to create a new instance")
 	}
@@ -269,7 +238,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 	})
 	if err != nil {
 		log.Error(err)
-		CleanupAllResources(&cleanupMetadata, resourceInfo)
+		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
 	err = svc.WaitUntilInstanceStatusOk(&ec2.DescribeInstanceStatusInput{
@@ -277,7 +246,7 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 	})
 	if err != nil {
 		log.Error(err)
-		CleanupAllResources(&cleanupMetadata, resourceInfo)
+		CleanupAllResources(&cleanupMetadata,resourceInfo)
 		return nil, err
 	}
 	log.Info("Instance-", *instanceId, " is now in running state")
@@ -288,8 +257,8 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 
 	SetupDbscannerInEc2Instance(ec2Metadata, *instanceId, ec2Metadata.InstanceScanInfoId, ec2Metadata.RequestSecret, newInstanceName, hostAddress)
 
+
 	log.Info("Scan complete! Starting cleanup")
-	HitWorkloadSSMSerivce(*instanceId)
 	CleanupAllResources(&cleanupMetadata, resourceInfo)
 
 	var newInstanceMetadata NewInstanceMetadata
@@ -298,47 +267,6 @@ func LaunchEc2Instance(ec2Metadata *EC2Metadata, hostAddress string) (*NewInstan
 	return &newInstanceMetadata, nil
 }
 
-func HitWorkloadSSMSerivce(instanceId string) {
-	url := os.Getenv("SSM_AGENT_SERVICE_URL") + "get-dspm-scan-status"
-
-	payload := map[string]string{
-		"targetResourceId": instanceId,
-		"status":           "DSPM SCAN COMPLETED",
-		"reason":           "",
-	}
-
-	jsonData, err := json.Marshal(payload)
-	if err != nil {
-		fmt.Println("Error marshalling JSON:", err)
-		return
-	}
-
-	fmt.Printf("JSON Body: %s\n", string(jsonData))
-	fmt.Printf("URL: %s\n", url)
-
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		fmt.Println("Error creating request:", err)
-		return
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	fmt.Printf("Request Headers: %v\n", req.Header)
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		fmt.Println("Error making request:", err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusOK {
-		fmt.Println("Request successful")
-	} else {
-		fmt.Println("Request failed with status:", resp.Status)
-	}
-}
 func SetupDbscannerInEc2Instance(ec2metadata *EC2Metadata, instanceId, instanceScanInfoId, requestSecret, instanceName, hostAddress string) {
 	var credsInfo dspmiam.DefaultCredInfo
 	var ssmMetadata dspmssm.SsmMetadata
